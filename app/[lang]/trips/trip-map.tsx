@@ -9,7 +9,8 @@ import {
   type GoogleMapsApi,
   type Polyline,
 } from "@/lib/google-maps";
-import { MODE_COLOURS, type Trip, type TripStop } from "@/lib/trips";
+import { DEFAULT_DEPARTURE, decodePolyline } from "@/lib/trip-routes";
+import { MODE_COLOURS, weekday, type Trip, type TripStop } from "@/lib/trips";
 import type { Dictionary } from "../dictionaries";
 
 /** Props for the map of every logged trip. */
@@ -35,6 +36,46 @@ const SINGLE_POINT_ZOOM = 13;
 
 /** Pixel margin left around the trips when fitting the map bounds. */
 const FIT_PADDING = 48;
+
+/** localStorage key the published route shapes of logged trips are cached under, as encoded polylines by route key. */
+const ROUTES_STORAGE_KEY = "bus-info:trip-routes:v1";
+
+/** Most route shapes looked up at once. */
+const ROUTE_FETCHES = 2;
+
+function routeKey(trip: Trip): string {
+  const place = (stop: TripStop) => `${stop.lat.toFixed(4)},${stop.lon.toFixed(4)}`;
+  return [trip.mode, trip.route?.trim().toLowerCase() ?? "", place(trip.from), place(trip.to)].join("|");
+}
+
+function routeUrl(trip: Trip): string {
+  const params = new URLSearchParams({
+    mode: trip.mode,
+    from: `${trip.from.lat.toFixed(4)},${trip.from.lon.toFixed(4)}`,
+    to: `${trip.to.lat.toFixed(4)},${trip.to.lon.toFixed(4)}`,
+    day: String(weekday(trip.date)),
+    time: trip.departure ?? DEFAULT_DEPARTURE,
+  });
+  if (trip.route?.trim()) params.set("route", trip.route.trim());
+  return `/api/trip-route?${params}`;
+}
+
+function readRoutes(): Record<string, string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ROUTES_STORAGE_KEY) ?? "{}") as unknown;
+    return saved && typeof saved === "object" ? (saved as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveRoutes(routes: Record<string, string>, keep: Set<string>) {
+  try {
+    localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(Object.fromEntries(Object.entries(routes).filter(([key]) => keep.has(key)))));
+  } catch {
+    return;
+  }
+}
 
 function stopGeoJson(stops: TripStop[]) {
   return {
@@ -62,6 +103,8 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
   const linesRef = useRef<Polyline[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [routes, setRoutes] = useState<Record<string, string>>(() => (typeof window === "undefined" ? {} : readRoutes()));
+  const triedRef = useRef(new Set<string>());
 
   const stops = useMemo(() => {
     const seen = new Map<string, TripStop>();
@@ -157,6 +200,53 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
     };
   }, [apiKey, lang]);
 
+  const routesRef = useRef(routes);
+  const keepRef = useRef(new Set<string>());
+  useEffect(() => {
+    routesRef.current = routes;
+    keepRef.current = new Set(trips.map(routeKey));
+  }, [routes, trips]);
+
+  useEffect(() => {
+    const tried = triedRef.current;
+    const queue: [string, string][] = [];
+    for (const trip of trips) {
+      const key = routeKey(trip);
+      if (routesRef.current[key] || tried.has(key)) continue;
+      tried.add(key);
+      queue.push([key, routeUrl(trip)]);
+    }
+    if (!queue.length) return;
+    let active = true;
+    const work = async () => {
+      for (let next = queue.shift(); next && active; next = queue.shift()) {
+        const [key, url] = next;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const { path } = (await res.json()) as { path: string | null };
+          if (!path) continue;
+          setRoutes((current) => {
+            const updated = { ...current, [key]: path };
+            saveRoutes(updated, keepRef.current);
+            return updated;
+          });
+        } catch {
+          tried.delete(key);
+        }
+      }
+    };
+    for (let i = 0; i < ROUTE_FETCHES; i++) work();
+    return () => {
+      active = false;
+      for (const [key] of queue) tried.delete(key);
+    };
+  }, [trips]);
+
+  useEffect(() => {
+    if (ready) fitStops(stops);
+  }, [ready, stops, fitStops]);
+
   useEffect(() => {
     const map = mapRef.current;
     const google = apiRef.current;
@@ -165,14 +255,17 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
     for (const line of linesRef.current) line.setMap(null);
     const nextLines: Polyline[] = [];
     for (const trip of trips) {
-      const path = [
-        { lat: trip.from.lat, lng: trip.from.lon },
-        { lat: trip.to.lat, lng: trip.to.lon },
-      ];
+      const shape = routes[routeKey(trip)];
+      const path = shape
+        ? decodePolyline(shape).map(([lat, lng]) => ({ lat, lng }))
+        : [
+            { lat: trip.from.lat, lng: trip.from.lon },
+            { lat: trip.to.lat, lng: trip.to.lon },
+          ];
       nextLines.push(
         new google.Polyline({
           path,
-          geodesic: true,
+          geodesic: !shape,
           strokeColor: "#ffffff",
           strokeOpacity: 0.8,
           strokeWeight: 5,
@@ -184,7 +277,7 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
       nextLines.push(
         new google.Polyline({
           path,
-          geodesic: true,
+          geodesic: !shape,
           strokeColor: MODE_COLOURS[trip.mode],
           strokeOpacity: 1,
           strokeWeight: 2.5,
@@ -200,9 +293,7 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
     map.data.forEach((feature) => old.push(feature));
     for (const feature of old) map.data.remove(feature);
     map.data.addGeoJson(stopGeoJson(stops));
-
-    fitStops(stops);
-  }, [ready, trips, stops, fitStops]);
+  }, [ready, trips, stops, routes]);
 
   if (!apiKey) return <p className="rounded-md border border-dashed border-rule p-6 text-muted">{labels.noKey}</p>;
 
@@ -222,6 +313,15 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
         >
           {labels.fit}
         </button>
+      )}
+      {trips.length > 0 && !failed && (
+        <p className="mt-2 text-sm text-muted">
+          {labels.routeCredit.split("{source}")[0]}
+          <a href="https://transitous.org" target="_blank" rel="noreferrer" className="underline">
+            Transitous
+          </a>
+          {labels.routeCredit.split("{source}")[1]}
+        </p>
       )}
       {failed && (
         <p role="status" className="mt-2 text-sm text-danger">
