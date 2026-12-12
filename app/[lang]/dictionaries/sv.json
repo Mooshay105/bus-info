@@ -147,7 +147,20 @@
     "approve": "Godkänn",
     "reject": "Avvisa",
     "empty": "Inget att granska.",
-    "forbidden": "Bara granskare kan se den här sidan."
+    "forbidden": "Bara granskare kan se den här sidan.",
+    "ban": "Stäng av användare",
+    "banTitle": "Stäng av {name}?",
+    "banBody": "Användaren loggas ut och kan inte logga in igen. Deras {edits} väntande ändringar och {photos} väntande bilder avvisas, och bilderna raderas.",
+    "banConfirm": "Stäng av och avvisa deras bidrag",
+    "banned": "{name} är avstängd. Deras väntande bidrag avvisades.",
+    "banReviewer": "Granskare kan inte stängas av.",
+    "back": "Tillbaka till granskningskön",
+    "unknownUser": "den här användaren",
+    "bans": "Avstängda användare",
+    "bansEmpty": "Ingen är avstängd.",
+    "bansNote": "Att häva avstängningen låter användaren logga in igen. Bidrag som avvisades vid avstängningen förblir avvisade.",
+    "bannedOn": "Avstängd {date}",
+    "unban": "Häv avstängning"
   },
   "countries": {
     "SE": "Sverige",

@@ -15,7 +15,12 @@ export default async function AdminPage() {
   const dict = await getDictionary(lang);
   return (
     <div className="pt-8">
-      <h1 className="text-3xl font-bold">{dict.admin.title}</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
+        <h1 className="text-3xl font-bold">{dict.admin.title}</h1>
+        <Link href={`/${lang}/admin/bans`} className="text-stop underline">
+          {dict.admin.bans}
+        </Link>
+      </div>
       <Suspense fallback={<p className="mt-6 text-muted">…</p>}>
         <Queue lang={lang} dict={dict} />
       </Suspense>
@@ -23,9 +28,21 @@ export default async function AdminPage() {
   );
 }
 
-function Decide({ id, action, dict }: { id: number; action: (formData: FormData) => Promise<void>; dict: Dictionary }) {
+function Decide({
+  id,
+  userId,
+  lang,
+  action,
+  dict,
+}: {
+  id: number;
+  userId: string;
+  lang: Locale;
+  action: (formData: FormData) => Promise<void>;
+  dict: Dictionary;
+}) {
   return (
-    <form action={action} className="flex gap-2">
+    <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
       <button name="decision" value="approve" className="rounded-md bg-ink px-3 py-1.5 text-street">
         {dict.admin.approve}
@@ -33,6 +50,11 @@ function Decide({ id, action, dict }: { id: number; action: (formData: FormData)
       <button name="decision" value="reject" className="rounded-md border border-ink px-3 py-1.5">
         {dict.admin.reject}
       </button>
+      {!isAdmin(userId) && (
+        <Link href={`/${lang}/admin/ban/${encodeURIComponent(userId)}`} className="px-2 text-sm text-danger underline">
+          {dict.admin.ban}
+        </Link>
+      )}
     </form>
   );
 }
@@ -51,6 +73,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
         id: editTable.id,
         bus_id: editTable.bus_id,
         author: editTable.author,
+        user_id: editTable.user_id,
         changes: editTable.changes,
         created_at: editTable.created_at,
       })
@@ -59,7 +82,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
       .orderBy(asc(editTable.id))
       .limit(100),
     db
-      .select({ id: photoTable.id, bus_id: photoTable.bus_id, url: photoTable.url, author: photoTable.author })
+      .select({ id: photoTable.id, bus_id: photoTable.bus_id, url: photoTable.url, author: photoTable.author, user_id: photoTable.user_id })
       .from(photoTable)
       .where(eq(photoTable.status, "pending"))
       .orderBy(asc(photoTable.id))
@@ -96,7 +119,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
                     ))}
                   </dl>
                 </div>
-                <Decide id={Number(edit.id)} action={reviewEdit} dict={dict} />
+                <Decide id={Number(edit.id)} userId={edit.user_id} lang={lang} action={reviewEdit} dict={dict} />
               </li>
             ))}
           </ul>
@@ -115,7 +138,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
                   </Link>{" "}
                   {photo.author ?? ""}
                 </p>
-                <Decide id={Number(photo.id)} action={reviewPhoto} dict={dict} />
+                <Decide id={Number(photo.id)} userId={photo.user_id} lang={lang} action={reviewPhoto} dict={dict} />
               </li>
             ))}
           </ul>

@@ -4,7 +4,7 @@ import { UploadThingError } from "uploadthing/server";
 import { getBus } from "@/lib/buses";
 import { getDb } from "@/lib/db";
 import { photos } from "@/db/schema";
-import { notifyAdmin } from "@/lib/notify";
+import { notifyAdmin, siteUrl } from "@/lib/notify";
 
 const f = createUploadthing();
 
@@ -40,11 +40,15 @@ export const fileRouter = {
         user_id: metadata.userId,
         author: metadata.author,
       });
-      await notifyAdmin(`Photo uploaded for bus #${metadata.busId}`, [
-        `${metadata.author ?? "Someone"} uploaded a photo of bus #${metadata.busId}:`,
-        `  ${file.ufsUrl}`,
-        "It stays hidden until you approve it.",
-      ]);
+      await notifyAdmin({
+        subject: `Photo uploaded for bus #${metadata.busId}`,
+        heading: `New photo of bus #${metadata.busId}`,
+        intro: `${metadata.author ?? "Someone"} uploaded a photo of bus #${metadata.busId}.`,
+        image: file.ufsUrl,
+        note: "It stays hidden until you approve it. Declining it deletes the file.",
+        busUrl: siteUrl(`/en/bus/${metadata.busId}`),
+        banUrl: siteUrl(`/en/admin/ban/${encodeURIComponent(metadata.userId)}`),
+      });
       return { ok: true };
     }),
 } satisfies FileRouter;
