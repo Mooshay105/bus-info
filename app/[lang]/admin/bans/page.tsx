@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { connection } from "next/server";
 import { clerkClient } from "@clerk/nextjs/server";
 import type { User } from "@clerk/nextjs/server";
@@ -53,7 +54,7 @@ async function bannedContributors(): Promise<User[]> {
 
 async function BannedList({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   await connection();
-  if (!isAdmin(await getUserId())) return <p className="mt-6">{dict.admin.forbidden}</p>;
+  if (!isAdmin(await getUserId())) forbidden();
 
   const users = await bannedContributors();
   if (users.length === 0) return <p className="mt-6 text-muted">{dict.admin.bansEmpty}</p>;

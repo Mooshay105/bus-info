@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { connection } from "next/server";
 import { clerkClient } from "@clerk/nextjs/server";
 import { and, eq } from "drizzle-orm";
@@ -32,7 +33,7 @@ async function Confirm({
   params: Promise<{ userId: string }>;
 }) {
   await connection();
-  if (!isAdmin(await getUserId())) return <p className="mt-6">{dict.admin.forbidden}</p>;
+  if (!isAdmin(await getUserId())) forbidden();
 
   const { userId } = await params;
   const back = (
