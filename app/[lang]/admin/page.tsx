@@ -8,7 +8,7 @@ import { getDictionary, getLocale, type Dictionary, type Locale } from "../dicti
 import { reviewEdit, reviewPhoto } from "../actions";
 import { isAdmin } from "@/lib/admin";
 import { asc, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { databaseHost, getDb } from "@/lib/db";
 import { edits as editTable, photos as photoTable } from "@/db/schema";
 
 export default async function AdminPage() {
@@ -90,61 +90,72 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
       .limit(100),
   ]);
 
-  if (edits.length === 0 && photos.length === 0) return <p className="mt-6 text-muted">{dict.admin.empty}</p>;
+  const database = <p className="mt-2 break-all text-sm text-muted">{dict.admin.database.replace("{host}", databaseHost())}</p>;
+  if (edits.length === 0 && photos.length === 0) {
+    return (
+      <>
+        {database}
+        <p className="mt-6 text-muted">{dict.admin.empty}</p>
+      </>
+    );
+  }
 
   return (
-    <div className="mt-8 space-y-12">
-      {edits.length > 0 && (
-        <section>
-          <h2 className="text-xl font-bold">{dict.admin.edits}</h2>
-          <ul className="mt-4 divide-y divide-rule border-y border-rule">
-            {edits.map((edit) => (
-              <li key={edit.id} className="flex flex-wrap items-start justify-between gap-4 py-4">
-                <div>
-                  <p className="font-bold">
-                    {edit.bus_id == null ? (
-                      dict.admin.newBus
-                    ) : (
-                      <Link href={`/${lang}/bus/${edit.bus_id}`} className="text-stop underline">
-                        #{edit.bus_id}
-                      </Link>
-                    )}
-                    <span className="font-normal text-muted"> {edit.author ?? ""} {edit.created_at}</span>
+    <>
+      {database}
+      <div className="mt-8 space-y-12">
+        {edits.length > 0 && (
+          <section>
+            <h2 className="text-xl font-bold">{dict.admin.edits}</h2>
+            <ul className="mt-4 divide-y divide-rule border-y border-rule">
+              {edits.map((edit) => (
+                <li key={edit.id} className="flex flex-wrap items-start justify-between gap-4 py-4">
+                  <div>
+                    <p className="font-bold">
+                      {edit.bus_id == null ? (
+                        dict.admin.newBus
+                      ) : (
+                        <Link href={`/${lang}/bus/${edit.bus_id}`} className="text-stop underline">
+                          #{edit.bus_id}
+                        </Link>
+                      )}
+                      <span className="font-normal text-muted"> {edit.author ?? ""} {edit.created_at}</span>
+                    </p>
+                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
+                      {Object.entries(JSON.parse(edit.changes) as Record<string, string>).map(([field, value]) => (
+                        <div key={field} className="contents">
+                          <dt className="text-muted">{field}</dt>
+                          <dd>{value === "" ? "∅" : value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                  <Decide id={Number(edit.id)} userId={edit.user_id} lang={lang} action={reviewEdit} dict={dict} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {photos.length > 0 && (
+          <section>
+            <h2 className="text-xl font-bold">{dict.admin.photos}</h2>
+            <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {photos.map((photo) => (
+                <li key={photo.id} className="space-y-2">
+                  <Image src={photo.url} alt="" width={600} height={450} className="aspect-[4/3] w-full rounded-md object-cover" />
+                  <p className="text-sm text-muted">
+                    <Link href={`/${lang}/bus/${photo.bus_id}`} className="text-stop underline">
+                      #{photo.bus_id}
+                    </Link>{" "}
+                    {photo.author ?? ""}
                   </p>
-                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
-                    {Object.entries(JSON.parse(edit.changes) as Record<string, string>).map(([field, value]) => (
-                      <div key={field} className="contents">
-                        <dt className="text-muted">{field}</dt>
-                        <dd>{value === "" ? "∅" : value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-                <Decide id={Number(edit.id)} userId={edit.user_id} lang={lang} action={reviewEdit} dict={dict} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {photos.length > 0 && (
-        <section>
-          <h2 className="text-xl font-bold">{dict.admin.photos}</h2>
-          <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {photos.map((photo) => (
-              <li key={photo.id} className="space-y-2">
-                <Image src={photo.url} alt="" width={600} height={450} className="aspect-[4/3] w-full rounded-md object-cover" />
-                <p className="text-sm text-muted">
-                  <Link href={`/${lang}/bus/${photo.bus_id}`} className="text-stop underline">
-                    #{photo.bus_id}
-                  </Link>{" "}
-                  {photo.author ?? ""}
-                </p>
-                <Decide id={Number(photo.id)} userId={photo.user_id} lang={lang} action={reviewPhoto} dict={dict} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+                  <Decide id={Number(photo.id)} userId={photo.user_id} lang={lang} action={reviewPhoto} dict={dict} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </>
   );
 }

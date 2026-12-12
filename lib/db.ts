@@ -3,6 +3,20 @@ import { createDb, type Db } from "@/db/client";
 import { applySchema } from "@/db/schema";
 
 let database: Db | undefined;
+
+/**
+ * Works out which database getDb connects to, for showing admins without revealing credentials.
+ * @returns The host of the Turso URL, or the SQLite file path when no Turso URL is set.
+ */
+export function databaseHost(): string {
+  const url = process.env.TURSO_DATABASE_URL || (process.env.VERCEL ? "file:/tmp/buss-info.db" : "file:local.db");
+  if (url.startsWith("file:")) return url;
+  try {
+    return new URL(url).host;
+  } catch {
+    return "unreadable URL";
+  }
+}
 let ready: Promise<void> | undefined;
 
 /**
