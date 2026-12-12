@@ -6,7 +6,7 @@ import { getDb } from "./db";
 import { normalizeKey } from "./normalize";
 import { EDITABLE_FIELDS, type Bus, type BusChanges, type Country, type EditableField, type LastSeen, type VehiclePosition } from "./types";
 import type { DvlaVehicle } from "./plates/dvla";
-import { feedById, fleetNumber, vehicleKey } from "./feeds/registry";
+import { fleetNumber, mapFeedById, vehicleKey } from "./feeds/registry";
 
 /**
  * Loads one bus by id.
@@ -37,6 +37,24 @@ export async function findBuses(key: string): Promise<Bus[]> {
 export async function getBuses(ids: number[]): Promise<Bus[]> {
   if (ids.length === 0) return [];
   return selectBuses(await getDb()).where(inArray(buses.id, ids)).orderBy(buses.id);
+}
+
+/**
+ * Looks up which feed vehicles already have a bus page.
+ * @param feedId Feed the vehicles come from.
+ * @param vehicleIds Stable feed vehicle ids, as vehicleKey returns them.
+ * @returns Each known vehicle id mapped to its bus id and fleet number.
+ */
+export async function busesForVehicles(
+  feedId: string,
+  vehicleIds: string[],
+): Promise<Map<string, { id: number; fleet_number: string | null }>> {
+  if (vehicleIds.length === 0) return new Map();
+  const rows = await (await getDb())
+    .select({ id: buses.id, vehicleId: buses.gtfs_vehicle_id, fleet_number: buses.fleet_number })
+    .from(buses)
+    .where(and(eq(buses.feed_id, feedId), inArray(buses.gtfs_vehicle_id, vehicleIds)));
+  return new Map(rows.map((row) => [row.vehicleId ?? "", { id: row.id, fleet_number: row.fleet_number }]));
 }
 
 /**
@@ -84,15 +102,16 @@ export async function saveDvlaBus(v: DvlaVehicle): Promise<number> {
 }
 
 /**
- * Saves a bus first seen in a realtime feed, or returns the existing one for that feed and vehicle id.
- * @param vp The vehicle position that identified the bus.
- * @returns The bus id, or null when the feed gives the vehicle no identifier that stays the same.
+ * Saves a vehicle first seen in a realtime feed, bus or map-only, or returns the existing one for that feed and vehicle id.
+ * @param vp The vehicle position that identified the vehicle.
+ * @returns The vehicle's id, or null when the feed gives the vehicle no identifier that stays the same.
  */
 export async function saveFeedBus(vp: VehiclePosition): Promise<number | null> {
-  const feed = feedById(vp.feedId);
+  const feed = mapFeedById(vp.feedId);
   const vehicleId = vehicleKey(feed, vp);
-  if (!vehicleId) return null;
-  const fleet = fleetNumber(feed, vp);
+  if (!vehicleId || feed?.stableVehicleIds === false) return null;
+  const name = feed?.vehicleName?.(vp);
+  const fleet = name ? { value: name, guessed: false } : fleetNumber(feed, vp);
   const opId = feed ? await operatorId(feed.name, feed.country, feed.id) : null;
   const row = await (await getDb())
     .insert(buses)

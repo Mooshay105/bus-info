@@ -13,6 +13,8 @@ import { suggestEdit } from "../../actions";
 import { LiveMap } from "./live-map";
 import { PhotoUpload } from "./photo-upload";
 import { getBus, getLastSeen } from "@/lib/buses";
+import { mapFeedById } from "@/lib/feeds/registry";
+import { routeStyle, vehicleMode } from "@/lib/feeds/routes";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { photos as photoTable } from "@/db/schema";
@@ -37,7 +39,10 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
   const id = Number((await params).id);
   const bus = Number.isInteger(id) ? await getBus(id) : undefined;
   if (!bus) notFound();
-  const lastSeen = (await getLastSeen(bus.id)) ?? null;
+  const stored = await getLastSeen(bus.id);
+  const feed = mapFeedById(bus.feed_id);
+  const lastSeen = stored ? { ...stored, route_id: routeStyle(feed, stored.route_id)?.name ?? null } : null;
+  const kind = dict.map.modes[vehicleMode(feed, stored?.route_id ?? null)];
   const age = busAge(bus.first_registered, bus.year_built, new Date());
   const b = dict.bus;
 
@@ -54,6 +59,7 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
   const rows: [string, string | number | null][] = [
     [b.plate, bus.plate ? formatPlate(bus.plate, bus.country) : null],
     [b.fleetNumber, bus.fleet_number && bus.fleet_guessed ? `${bus.fleet_number} (${b.fleetGuessedShort})` : bus.fleet_number],
+    [b.kind, kind],
     [b.operator, bus.operator_name],
     [b.country, dict.countries[bus.country]],
     [b.make, bus.make],
@@ -74,7 +80,7 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
         <h1 className={`sign-text sign-scroll break-all ${bus.fleet_number || bus.plate ? "text-5xl sm:text-7xl" : "text-3xl sm:text-4xl"}`}>
           {bus.fleet_number ?? (bus.plate ? formatPlate(bus.plate, bus.country) : (bus.gtfs_vehicle_id ?? "—"))}
         </h1>
-        <p className="sign-text text-2xl sm:text-3xl">{bus.operator_name ?? b.unknownOperator}</p>
+        <p className="sign-text text-2xl sm:text-3xl">{kind} · {bus.operator_name ?? b.unknownOperator}</p>
       </div>
       {bus.fleet_guessed ? <p className="mt-2 text-sm text-muted">{b.fleetGuessed}</p> : null}
 

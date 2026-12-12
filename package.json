@@ -13,7 +13,8 @@
     "db:migrate": "bun scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "import:feed": "bun scripts/sync.ts --apply --changes none",
-    "sync": "bun scripts/sync.ts"
+    "sync": "bun scripts/sync.ts",
+    "route-colours": "bun scripts/route-colours.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.26",

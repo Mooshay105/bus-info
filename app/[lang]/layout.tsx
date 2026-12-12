@@ -31,6 +31,9 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
             <Link href={`/${lang}`} className="mr-auto text-lg font-bold tracking-tight">
               {dict.site.name}
             </Link>
+            <Link href={`/${lang}/map`} className="text-stop underline-offset-4 hover:underline">
+              {dict.map.nav}
+            </Link>
             {authEnabled() && (
               <Link href={`/${lang}/add`} className="text-stop underline-offset-4 hover:underline">
                 {dict.site.addBus}

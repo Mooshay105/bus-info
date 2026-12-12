@@ -1,9 +1,10 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { boxesOverlap, inBox, type Box } from "../map";
 import { normalizeKey } from "../normalize";
 import type { VehiclePosition } from "../types";
 import { downloadFeed } from "./download";
-import { enabledFeeds, feedById, vehicleKey, type FeedConfig } from "./registry";
+import { enabledFeeds, enabledMapFeeds, mapFeedById, vehicleKey, type FeedConfig } from "./registry";
 
 /**
  * Downloads a feed and decodes every vehicle position in it.
@@ -30,7 +31,7 @@ function matches(vp: VehiclePosition, keys: string[]): boolean {
 const MAX_LIVE_RESULTS = 50;
 
 /**
- * Finds every vehicle in a feed that matches, cached for about 20 seconds per feed and key set.
+ * Finds every vehicle in a bus or map-only feed that matches, cached for about 20 seconds per feed and key set.
  * Fleet numbers repeat between operators in one feed, so a key can match several buses.
  * @param feedId Feed to search.
  * @param keys Normalised identifiers (vehicle id, fleet number, plate) to match.
@@ -40,7 +41,7 @@ const MAX_LIVE_RESULTS = 50;
 export async function findVehiclesInFeed(feedId: string, keys: string[], vehicleId?: string): Promise<VehiclePosition[]> {
   "use cache";
   cacheLife({ stale: 20, revalidate: 20, expire: 60 });
-  const feed = feedById(feedId);
+  const feed = mapFeedById(feedId);
   if (!feed || keys.length === 0) return [];
   const newest = new Map<string, VehiclePosition>();
   for (const vp of await fetchFeed(feed, vehicleId)) {
@@ -60,4 +61,40 @@ export async function findVehiclesInFeed(feedId: string, keys: string[], vehicle
 export async function searchFeeds(key: string): Promise<VehiclePosition[]> {
   const results = await Promise.all(enabledFeeds().map((feed) => findVehiclesInFeed(feed.id, [key])));
   return results.flat().slice(0, MAX_LIVE_RESULTS);
+}
+
+/** How long after its last report a vehicle stays on the map, in seconds. */
+const MAP_MAX_AGE = 15 * 60;
+
+/**
+ * Lists every vehicle in a feed that reported recently, cached for about 20 seconds per feed so map viewers share one download.
+ * @param feedId Feed to read.
+ * @returns The newest position of each vehicle with a stable identifier, leaving out ones silent for over MAP_MAX_AGE.
+ */
+export async function feedPositions(feedId: string): Promise<VehiclePosition[]> {
+  "use cache";
+  cacheLife({ stale: 20, revalidate: 20, expire: 60 });
+  const feed = mapFeedById(feedId);
+  if (!feed) return [];
+  const oldest = Date.now() / 1000 - MAP_MAX_AGE;
+  const newest = new Map<string, VehiclePosition>();
+  for (const vp of await fetchFeed(feed)) {
+    if (vp.timestamp != null && vp.timestamp < oldest) continue;
+    const id = vehicleKey(feed, vp);
+    if (!id) continue;
+    const seen = newest.get(id);
+    if (!seen || (vp.timestamp ?? 0) > (seen.timestamp ?? 0)) newest.set(id, vp);
+  }
+  return [...newest.values()];
+}
+
+/**
+ * Finds every recently reported vehicle inside an area, reading only the feeds whose area overlaps it.
+ * @param box Area to search.
+ * @returns The vehicles inside the area, from every enabled bus and map-only feed.
+ */
+export async function vehiclesInBox(box: Box): Promise<VehiclePosition[]> {
+  const feeds = enabledMapFeeds().filter((feed) => boxesOverlap(feed.bounds, box));
+  const results = await Promise.all(feeds.map((feed) => feedPositions(feed.id)));
+  return results.flat().filter((vp) => inBox(box, vp.lat, vp.lon));
 }

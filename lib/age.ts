@@ -25,3 +25,18 @@ export function busAge(firstRegistered: string | null, yearBuilt: number | null,
   if (yearBuilt) return { years: Math.max(0, now.getFullYear() - yearBuilt), months: 0, approximate: true };
   return null;
 }
+
+/**
+ * Describes a past or future moment relative to now, such as "2 minutes ago".
+ * @param seconds Unix time in seconds.
+ * @param lang Language to write it in.
+ * @returns The phrase, in seconds, minutes, hours or days, whichever fits.
+ */
+export function relativeTime(seconds: number, lang: string): string {
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  const diff = Math.round(seconds - Date.now() / 1000);
+  if (Math.abs(diff) < 60) return rtf.format(diff, "second");
+  if (Math.abs(diff) < 3600) return rtf.format(Math.round(diff / 60), "minute");
+  if (Math.abs(diff) < 86400) return rtf.format(Math.round(diff / 3600), "hour");
+  return rtf.format(Math.round(diff / 86400), "day");
+}
