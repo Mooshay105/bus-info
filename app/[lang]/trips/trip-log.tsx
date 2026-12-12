@@ -75,7 +75,7 @@ export function TripLog({ lang, labels, modes }: TripLogProps) {
     link.href = URL.createObjectURL(blob);
     link.download = `trips-${new Date().toLocaleDateString("sv-SE")}.json`;
     link.click();
-    URL.revokeObjectURL(link.href);
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
 
   const importTrips = async (file: File) => {

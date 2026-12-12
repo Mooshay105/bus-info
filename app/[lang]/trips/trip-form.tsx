@@ -77,7 +77,7 @@ function StopPicker({ label, value, onChange, name, knownStops, lang, labels }: 
           onChange={(event) => {
             const typed = event.target.value;
             const known = knownStops.find((stop) => stop.name === typed);
-            onChange(known ?? null, typed);
+            onChange(known ?? value, typed);
             setResults(null);
           }}
           onKeyDown={(event) => {
