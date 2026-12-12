@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import Form from "next/form";
 import { fill, getDictionary, getLocale, type Dictionary, type Locale } from "../dictionaries";
@@ -34,11 +33,10 @@ async function Results({
   const raw = (await searchParams).q;
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
   const buses = q ? await searchBuses(q) : [];
-  if (buses.length === 1) redirect(`/${lang}/bus/${buses[0].id}`);
 
   return (
     <>
-      <Form action={`/${lang}/search`} className="sign flex gap-3 p-3">
+      <Form action={`/${lang}/find`} className="sign flex gap-3 p-3">
         <input
           name="q"
           defaultValue={q}

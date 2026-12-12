@@ -9,7 +9,7 @@ export default async function Home() {
   return (
     <div className="pt-10 sm:pt-20">
       <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight sm:text-6xl">{dict.home.title}</h1>
-      <Form action={`/${lang}/search`} className="sign mt-8 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-6">
+      <Form action={`/${lang}/find`} className="sign mt-8 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-6">
         <label htmlFor="q" className="sr-only">
           {dict.home.signLabel}
         </label>
