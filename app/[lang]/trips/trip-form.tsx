@@ -37,6 +37,8 @@ interface StopPickerProps {
   name: string;
   /** Stops already in the log. */
   knownStops: TripStop[];
+  /** Stop that searches favour matches around. */
+  near: TripStop | null;
   /** UI language. */
   lang: string;
   /** UI strings for the form. */
@@ -46,7 +48,7 @@ interface StopPickerProps {
 /** Classes shared by the form inputs. */
 const input = "mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2";
 
-function StopPicker({ label, value, onChange, name, knownStops, lang, labels }: StopPickerProps) {
+function StopPicker({ label, value, onChange, name, knownStops, near, lang, labels }: StopPickerProps) {
   const id = useId();
   const [results, setResults] = useState<(TripStop & { label: string })[] | null>(null);
   const [state, setState] = useState<"idle" | "searching" | "failed">("idle");
@@ -55,7 +57,7 @@ function StopPicker({ label, value, onChange, name, knownStops, lang, labels }: 
     if (!name.trim()) return;
     setState("searching");
     try {
-      setResults(await searchStops(name.trim(), lang));
+      setResults(await searchStops(name.trim(), lang, near));
       setState("idle");
     } catch {
       setState("failed");
@@ -166,6 +168,7 @@ export function TripForm({ trip, knownStops, lang, labels, modes, onSave, onCanc
             setMissing(false);
           }}
           knownStops={knownStops}
+          near={to ?? knownStops[0] ?? null}
           lang={lang}
           labels={f}
         />
@@ -179,6 +182,7 @@ export function TripForm({ trip, knownStops, lang, labels, modes, onSave, onCanc
             setMissing(false);
           }}
           knownStops={knownStops}
+          near={from ?? knownStops[0] ?? null}
           lang={lang}
           labels={f}
         />

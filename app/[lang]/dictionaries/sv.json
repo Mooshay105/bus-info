@@ -296,7 +296,7 @@
       "searchFailed": "Sökningen fungerade inte. Försök igen om en stund.",
       "pickStop": "Välj en plats",
       "chosen": "Placerad vid {lat}, {lon}",
-      "searchCredit": "Hållplatssökning från OpenStreetMap.",
+      "searchCredit": "Hållplatssökning från Transitous och OpenStreetMap.",
       "needStop": "Sök och välj båda hållplatserna så att de hamnar på kartan.",
       "route": "Linje",
       "operator": "Operatör",

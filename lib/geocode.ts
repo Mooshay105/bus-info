@@ -1,27 +1,57 @@
 import type { TripStop } from "./trips";
 
-/** OpenStreetMap's place search, used to find stops by name. Its policy allows about one search a second, so the form only searches when asked. */
-const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
+/** Transitous's geocoder. It knows every stop in the timetables it carries, plus OpenStreetMap places and addresses, and forgives small spelling mistakes. The form only searches when asked. */
+export const GEOCODE_URL = "https://api.transitous.org/api/v1/geocode";
 
 /** Most places one search returns. */
 const SEARCH_LIMIT = 6;
 
+/** One area a geocoder match lies in, from country down to suburb. */
+interface GeocodeArea {
+  /** Area name, e.g. "Canterbury". */
+  name: string;
+  /** OpenStreetMap admin level; higher is smaller. */
+  adminLevel: number;
+}
+
+/** One match from the Transitous geocoder. */
+export interface GeocodeMatch {
+  /** STOP for a timetabled stop, PLACE or ADDRESS for OpenStreetMap data. */
+  type: string;
+  /** Stop or place name. */
+  name: string;
+  /** Latitude. */
+  lat: number;
+  /** Longitude. */
+  lon: number;
+  /** Areas the match lies in. */
+  areas?: GeocodeArea[];
+}
+
 /**
- * Finds stops, stations and places by name on OpenStreetMap.
+ * Turns geocoder matches into stops the trip form can offer.
+ * @param matches Matches as the geocoder returned them, best first.
+ * @returns Up to six stops, each labelled with the areas it lies in, smallest first, or its own name when no areas are known.
+ */
+export function toStops(matches: GeocodeMatch[]): (TripStop & { label: string })[] {
+  return matches.slice(0, SEARCH_LIMIT).map((match) => {
+    const areas = [...(match.areas ?? [])].sort((a, b) => b.adminLevel - a.adminLevel).map((area) => area.name);
+    return { name: match.name, label: areas.join(", ") || match.name, lat: match.lat, lon: match.lon };
+  });
+}
+
+/**
+ * Finds stops, stations and places by name.
  * @param query What the user typed, e.g. "Uppsala Centralstation".
  * @param lang Preferred language for place names.
+ * @param near A stop to favour matches around, so a short name finds the local stop rather than one abroad.
  * @param signal Aborts the search.
  * @returns Matching places, each with a short name and a longer label that says where it is.
  */
-export async function searchStops(query: string, lang: string, signal?: AbortSignal): Promise<(TripStop & { label: string })[]> {
-  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: String(SEARCH_LIMIT), "accept-language": lang });
-  const res = await fetch(`${NOMINATIM_URL}?${params}`, { signal });
+export async function searchStops(query: string, lang: string, near?: TripStop | null, signal?: AbortSignal): Promise<(TripStop & { label: string })[]> {
+  const params = new URLSearchParams({ text: query, language: lang });
+  if (near) params.set("place", `${near.lat},${near.lon}`);
+  const res = await fetch(`${GEOCODE_URL}?${params}`, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const places = (await res.json()) as { name?: string; display_name: string; lat: string; lon: string }[];
-  return places.map((place) => ({
-    name: place.name || place.display_name.split(",")[0],
-    label: place.display_name,
-    lat: Number(place.lat),
-    lon: Number(place.lon),
-  }));
+  return toStops((await res.json()) as GeocodeMatch[]);
 }

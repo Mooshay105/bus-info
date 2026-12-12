@@ -296,7 +296,7 @@
       "searchFailed": "Search didn't work. Try again in a moment.",
       "pickStop": "Choose a place",
       "chosen": "Placed at {lat}, {lon}",
-      "searchCredit": "Stop search by OpenStreetMap.",
+      "searchCredit": "Stop search by Transitous and OpenStreetMap.",
       "needStop": "Find and choose both stops so they can go on the map.",
       "route": "Route or line",
       "operator": "Operator",
