@@ -1,0 +1,69 @@
+import { describe, expect, mock, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+let user: string | null = "user_a";
+
+process.env.TURSO_DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "buss-trips-")), "test.db")}`;
+
+mock.module("server-only", () => ({}));
+mock.module("@/lib/auth", () => ({ getUserId: async () => user, getAuthorName: async () => null }));
+
+const route = await import("../app/api/trips/route");
+
+function trip(id: string, date: string) {
+  return {
+    id,
+    mode: "bus",
+    date,
+    departure: "08:10",
+    arrival: null,
+    from: { name: "Bus Interchange", lat: -43.53476, lon: 172.63694 },
+    to: { name: "Shirley Rd near Slater St", lat: -43.50803, lon: 172.65313 },
+    route: "7",
+    operator: null,
+    vehicle: null,
+    seat: null,
+    reason: null,
+  };
+}
+
+function put(body: unknown) {
+  return route.PUT(new Request("http://test/api/trips", { method: "PUT", body: JSON.stringify(body) }));
+}
+
+async function list() {
+  return ((await (await route.GET()).json()) as { trips: { id: string }[] }).trips.map((t) => t.id);
+}
+
+describe("trips API", () => {
+  test("refuses signed-out visitors", async () => {
+    user = null;
+    expect((await route.GET()).status).toBe(401);
+    expect((await put({ trips: [] })).status).toBe(401);
+    user = "user_a";
+  });
+
+  test("saves, replaces and reads a user's log, newest first", async () => {
+    expect((await put({ trips: [trip("a", "2026-10-01"), trip("b", "2026-10-02")] })).status).toBe(200);
+    expect(await list()).toEqual(["b", "a"]);
+    expect((await put({ trips: [trip("b", "2026-10-02"), trip("c", "2026-10-03")] })).status).toBe(200);
+    expect(await list()).toEqual(["c", "b"]);
+  });
+
+  test("keeps each user's trips apart", async () => {
+    user = "user_b";
+    expect(await list()).toEqual([]);
+    await put({ trips: [trip("a", "2026-11-01")] });
+    expect(await list()).toEqual(["a"]);
+    user = "user_a";
+    expect(await list()).toEqual(["c", "b"]);
+  });
+
+  test("rejects malformed logs without changing the saved one", async () => {
+    expect((await put({ trips: [{ id: "x" }] })).status).toBe(400);
+    expect((await put({ nope: true })).status).toBe(400);
+    expect(await list()).toEqual(["c", "b"]);
+  });
+});

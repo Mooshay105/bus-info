@@ -32,13 +32,15 @@ interface TripLogProps {
   labels: Dictionary["trips"];
   /** Names for each kind of vehicle. */
   modes: Dictionary["map"]["modes"];
+  /** Whether the visitor is signed in, so trips are saved to their account. */
+  signedIn: boolean;
 }
 
 /** Slice colours for seat and reason breakdowns, with the last one for "not given". */
 const SLICE_COLOURS = ["#1d5ba6", "#e8590c", "#2b8a3e", "#ae3ec9", "#9ba6ae"];
 
-export function TripLog({ apiKey, lang, labels, modes }: TripLogProps) {
-  const { trips, save, ready } = useTrips();
+export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps) {
+  const { trips, save, ready, syncFailed } = useTrips(signedIn);
   const [editing, setEditing] = useState<Trip | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [rankBy, setRankBy] = useState<"trips" | "km">("trips");
@@ -122,6 +124,11 @@ export function TripLog({ apiKey, lang, labels, modes }: TripLogProps) {
           }}
         />
       </div>
+      {syncFailed && (
+        <p role="alert" className="mt-3 rounded-md border border-danger px-3 py-2 text-sm text-danger">
+          {labels.list.syncFailed}
+        </p>
+      )}
       {message && (
         <p role="status" className="mt-3 rounded-md border border-rule bg-surface px-3 py-2 text-sm">
           {message}
