@@ -24,6 +24,8 @@ import { TripMap } from "./trip-map";
 
 /** Props for the trip log and its overview. */
 interface TripLogProps {
+  /** Google Maps JavaScript API key, if configured. */
+  apiKey: string | undefined;
   /** UI language. */
   lang: string;
   /** UI strings for the trip pages. */
@@ -35,7 +37,7 @@ interface TripLogProps {
 /** Slice colours for seat and reason breakdowns, with the last one for "not given". */
 const SLICE_COLOURS = ["#1d5ba6", "#e8590c", "#2b8a3e", "#ae3ec9", "#9ba6ae"];
 
-export function TripLog({ lang, labels, modes }: TripLogProps) {
+export function TripLog({ apiKey, lang, labels, modes }: TripLogProps) {
   const { trips, save, ready } = useTrips();
   const [editing, setEditing] = useState<Trip | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -141,7 +143,7 @@ export function TripLog({ lang, labels, modes }: TripLogProps) {
       )}
 
       <div className="mt-6">
-        <TripMap trips={trips} labels={labels} />
+        <TripMap apiKey={apiKey} lang={lang} trips={trips} labels={labels} />
         <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
           {MODES.map((mode) => (
             <li key={mode} className="flex items-center gap-2">

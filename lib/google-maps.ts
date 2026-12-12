@@ -12,6 +12,8 @@ export interface LatLngBounds {
   getNorthEast(): LatLng;
   /** South-west corner. */
   getSouthWest(): LatLng;
+  /** Expands the box to include a point. */
+  extend(point: { lat: number; lng: number }): LatLngBounds;
 }
 
 /** Handle for removing an event listener. */
@@ -58,10 +60,18 @@ export interface GoogleMap {
   setCenter(center: { lat: number; lng: number }): void;
   /** Changes the zoom level. */
   setZoom(zoom: number): void;
+  /** Pans and zooms the map to show every point in the box. */
+  fitBounds(bounds: LatLngBounds, padding?: number): void;
   /** Listens for a map event such as "idle". */
   addListener(event: string, handler: () => void): MapsEventListener;
   /** The data layer drawn on the map. */
   data: DataLayer;
+}
+
+/** A line drawn on a Google map. */
+export interface Polyline {
+  /** Attaches the line to a map, or removes it when passed null. */
+  setMap(map: GoogleMap | null): void;
 }
 
 /** A popup anchored to a point on a map. */
@@ -82,6 +92,10 @@ export interface GoogleMapsApi {
   Map: new (element: HTMLElement, options: object) => GoogleMap;
   /** Creates a popup. */
   InfoWindow: new (options?: object) => InfoWindow;
+  /** Creates a line on a map. */
+  Polyline: new (options?: object) => Polyline;
+  /** Creates an empty bounding box that can be expanded around points. */
+  LatLngBounds: new () => LatLngBounds;
   /** Built-in marker shapes. */
   SymbolPath: { CIRCLE: number };
 }
@@ -103,8 +117,17 @@ export function loadGoogleMaps(key: string, lang: string): Promise<GoogleMapsApi
     win[READY_CALLBACK] = () => {
       const google = win.google as { maps: { importLibrary(name: string): Promise<object> } };
       Promise.all([google.maps.importLibrary("maps"), google.maps.importLibrary("core")]).then((libraries) => {
-        const [maps, core] = libraries as [Pick<GoogleMapsApi, "Map" | "InfoWindow">, Pick<GoogleMapsApi, "SymbolPath">];
-        resolve({ Map: maps.Map, InfoWindow: maps.InfoWindow, SymbolPath: core.SymbolPath });
+        const [maps, core] = libraries as [
+          Pick<GoogleMapsApi, "Map" | "InfoWindow" | "Polyline">,
+          Pick<GoogleMapsApi, "LatLngBounds" | "SymbolPath">,
+        ];
+        resolve({
+          Map: maps.Map,
+          InfoWindow: maps.InfoWindow,
+          Polyline: maps.Polyline,
+          LatLngBounds: core.LatLngBounds,
+          SymbolPath: core.SymbolPath,
+        });
       }, reject);
     };
     const params = new URLSearchParams({ key, v: "weekly", loading: "async", language: lang, callback: READY_CALLBACK });

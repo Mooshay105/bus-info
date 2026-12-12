@@ -14,7 +14,12 @@ export default async function TripsPage() {
     <div className="pt-8">
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{dict.trips.title}</h1>
       <p className="mt-3 max-w-[60ch] text-lg">{dict.trips.intro}</p>
-      <TripLog lang={lang} labels={dict.trips} modes={dict.map.modes} />
+      <TripLog
+        apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY || undefined}
+        lang={lang}
+        labels={dict.trips}
+        modes={dict.map.modes}
+      />
     </div>
   );
 }
