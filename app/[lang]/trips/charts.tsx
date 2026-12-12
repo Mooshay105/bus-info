@@ -101,7 +101,7 @@ export function TopCard({ title, ranking, by, totalLabel, empty, format, classNa
           {list.entries.map((entry) => (
             <li
               key={entry.name}
-              className={`grid items-center gap-3 text-sm text-[#f2e6c9] ${by === "km" ? "grid-cols-[minmax(0,1fr)_minmax(3.5rem,30%)_5.25rem]" : "grid-cols-[minmax(0,1fr)_minmax(4rem,40%)_2.5rem]"}`}
+              className={`grid items-center gap-3 text-sm text-[#f2e6c9] ${by === "km" ? "grid-cols-[minmax(0,1fr)_minmax(3.5rem,30%)_5.25rem]" : "grid-cols-[minmax(0,1fr)_minmax(4rem,40%)_3rem]"}`}
             >
               <span className="truncate" title={entry.name}>
                 {entry.name}
