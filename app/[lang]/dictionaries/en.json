@@ -147,7 +147,20 @@
     "approve": "Approve",
     "reject": "Reject",
     "empty": "Nothing to review.",
-    "forbidden": "Only reviewers can see this page."
+    "forbidden": "Only reviewers can see this page.",
+    "ban": "Ban user",
+    "banTitle": "Ban {name}?",
+    "banBody": "They are signed out and can't sign in again. Their {edits} pending edits and {photos} pending photos are rejected, and the photos are deleted.",
+    "banConfirm": "Ban and reject their submissions",
+    "banned": "{name} is banned. Their pending submissions were rejected.",
+    "banReviewer": "Reviewers can't be banned.",
+    "back": "Back to the review queue",
+    "unknownUser": "this user",
+    "bans": "Banned users",
+    "bansEmpty": "Nobody is banned.",
+    "bansNote": "Unbanning lets them sign in again. Submissions rejected when they were banned stay rejected.",
+    "bannedOn": "Banned {date}",
+    "unban": "Unban"
   },
   "countries": {
     "SE": "Sweden",

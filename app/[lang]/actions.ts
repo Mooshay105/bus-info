@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { clerkClient } from "@clerk/nextjs/server";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
@@ -8,13 +10,19 @@ import { edits, photos } from "@/db/schema";
 import { applyChanges, getBus } from "@/lib/buses";
 import { isAdmin } from "@/lib/admin";
 import { getAuthorName, getUserId } from "@/lib/auth";
-import { notifyAdmin } from "@/lib/notify";
+import { notifyAdmin, siteUrl } from "@/lib/notify";
+import { fieldLabel, type EmailField } from "@/lib/email";
+import { deleteUploads } from "@/lib/uploads";
 import { COUNTRIES, EDITABLE_FIELDS, FIRST_REGISTERED_PATTERN, STATUSES, type BusChanges, type Country } from "@/lib/types";
 
 export type FormState = { ok: boolean; error?: string };
 
-function describe(changes: BusChanges): string[] {
-  return Object.entries(changes).map(([field, value]) => `  ${field}: ${value === "" ? "(cleared)" : value}`);
+function describe(changes: BusChanges, before?: Record<string, unknown>): EmailField[] {
+  return Object.entries(changes).map(([field, value]) => ({
+    label: fieldLabel(field),
+    value,
+    before: before ? (before[field] == null ? "" : String(before[field])) : undefined,
+  }));
 }
 
 function readChanges(formData: FormData): BusChanges {
@@ -49,7 +57,14 @@ export async function suggestEdit(busId: number, _prev: FormState, formData: For
   await (await getDb()).insert(edits).values({ bus_id: busId, user_id: userId, author, changes: JSON.stringify(diff) });
   const name = bus.fleet_number ?? bus.plate ?? bus.gtfs_vehicle_id ?? "";
   after(() =>
-    notifyAdmin(`Correction for bus #${busId}`, [`${author ?? "Someone"} suggested changes to bus #${busId} ${name}:`, ...describe(diff)]),
+    notifyAdmin({
+      subject: `Correction for bus #${busId}`,
+      heading: `Correction for bus ${name || `#${busId}`}`,
+      intro: `${author ?? "Someone"} suggested changes to bus #${busId}.`,
+      fields: describe(diff, bus as unknown as Record<string, unknown>),
+      busUrl: siteUrl(`/en/bus/${busId}`),
+      banUrl: siteUrl(`/en/admin/ban/${encodeURIComponent(userId)}`),
+    }),
   );
   return { ok: true };
 }
@@ -61,7 +76,15 @@ export async function proposeBus(_prev: FormState, formData: FormData): Promise<
   if (!changes.country || (!changes.plate && !changes.fleet_number)) return { ok: false, error: "required" };
   const author = await getAuthorName();
   await (await getDb()).insert(edits).values({ bus_id: null, user_id: userId, author, changes: JSON.stringify(changes) });
-  after(() => notifyAdmin("New bus proposed", [`${author ?? "Someone"} proposed a new bus:`, ...describe(changes)]));
+  after(() =>
+    notifyAdmin({
+      subject: "New bus proposed",
+      heading: "New bus proposed",
+      intro: `${author ?? "Someone"} proposed a new bus.`,
+      fields: describe(changes),
+      banUrl: siteUrl(`/en/admin/ban/${encodeURIComponent(userId)}`),
+    }),
+  );
   return { ok: true };
 }
 
@@ -90,9 +113,44 @@ export async function reviewPhoto(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = Number(formData.get("id"));
   const approve = formData.get("decision") === "approve";
-  await (await getDb())
+  const [photo] = await (await getDb())
     .update(photos)
     .set({ status: approve ? "approved" : "rejected" })
-    .where(and(eq(photos.id, id), eq(photos.status, "pending")));
+    .where(and(eq(photos.id, id), eq(photos.status, "pending")))
+    .returning({ file_key: photos.file_key });
+  if (photo && !approve && photo.file_key) await deleteUploads([photo.file_key]);
   revalidatePath("/[lang]/admin", "page");
+}
+
+export async function banUser(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const userId = String(formData.get("user_id") ?? "");
+  const lang = formData.get("lang") === "sv" ? "sv" : "en";
+  if (!userId || isAdmin(userId)) throw new Error("Not allowed");
+  const clerk = await clerkClient();
+  await clerk.users.banUser(userId);
+  await clerk.users.updateUserMetadata(userId, { privateMetadata: { bannedAt: new Date().toISOString() } });
+  const db = await getDb();
+  const [, rejected] = await db.batch([
+    db.update(edits).set({ status: "rejected" }).where(and(eq(edits.user_id, userId), eq(edits.status, "pending"))),
+    db
+      .update(photos)
+      .set({ status: "rejected" })
+      .where(and(eq(photos.user_id, userId), eq(photos.status, "pending")))
+      .returning({ key: photos.file_key }),
+  ]);
+  await deleteUploads(rejected.flatMap((photo) => (photo.key ? [photo.key] : [])));
+  revalidatePath("/[lang]/admin", "page");
+  revalidatePath("/[lang]/admin/bans", "page");
+  redirect(`/${lang}/admin/ban/${encodeURIComponent(userId)}`);
+}
+
+export async function unbanUser(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const userId = String(formData.get("user_id") ?? "");
+  if (!userId) return;
+  const clerk = await clerkClient();
+  await clerk.users.unbanUser(userId);
+  await clerk.users.updateUserMetadata(userId, { privateMetadata: { bannedAt: null } });
+  revalidatePath("/[lang]/admin/bans", "page");
 }
