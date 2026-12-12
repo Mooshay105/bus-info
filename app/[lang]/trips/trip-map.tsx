@@ -124,10 +124,10 @@ export function TripMap({ trips, labels }: TripMapProps) {
   const zoomBy = (step: number) => setView((v) => ({ ...v, zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, v.zoom + step)) }));
 
   return (
-    <div className="relative overflow-hidden rounded-md border border-rule bg-[#aad3df]">
+    <div className="relative overflow-hidden rounded-md border border-rule bg-[#aad3df] dark:bg-housing">
       <div
         ref={box}
-        className="relative h-[55vh] min-h-80 w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        className="relative h-72 w-full sm:h-[400px] cursor-grab touch-none select-none active:cursor-grabbing"
         role="img"
         aria-label={labels.mapLabel}
         onPointerDown={(event) => {
@@ -170,13 +170,13 @@ export function TripMap({ trips, labels }: TripMapProps) {
         )}
       </div>
       <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-md border border-rule bg-surface shadow">
-        <button type="button" onClick={() => zoomBy(1)} className="size-9 text-xl font-bold" aria-label={labels.zoomIn}>
+        <button type="button" onClick={() => zoomBy(1)} className="size-9 text-xl font-bold hover:bg-street" aria-label={labels.zoomIn}>
           +
         </button>
-        <button type="button" onClick={() => zoomBy(-1)} className="size-9 border-t border-rule text-xl font-bold" aria-label={labels.zoomOut}>
+        <button type="button" onClick={() => zoomBy(-1)} className="size-9 border-t border-rule text-xl font-bold hover:bg-street" aria-label={labels.zoomOut}>
           −
         </button>
-        <button type="button" onClick={() => setMoved(null)} className="size-9 border-t border-rule text-sm font-bold" aria-label={labels.fit} title={labels.fit}>
+        <button type="button" onClick={() => setMoved(null)} className="size-9 border-t border-rule text-sm font-bold hover:bg-street" aria-label={labels.fit} title={labels.fit}>
           ⤢
         </button>
       </div>

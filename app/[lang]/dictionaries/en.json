@@ -230,7 +230,8 @@
       "totalJourneys": "journeys",
       "byTrips": "Trips",
       "byKm": "Distance",
-      "none": "Nothing logged yet."
+      "none": "Nothing logged yet.",
+      "rankBy": "Rank by"
     },
     "charts": {
       "years": "Trips per year",

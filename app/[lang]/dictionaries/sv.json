@@ -230,7 +230,8 @@
       "totalJourneys": "sträckor",
       "byTrips": "Resor",
       "byKm": "Sträcka",
-      "none": "Inget loggat än."
+      "none": "Inget loggat än.",
+      "rankBy": "Sortera efter"
     },
     "charts": {
       "years": "Resor per år",

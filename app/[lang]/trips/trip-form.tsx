@@ -87,7 +87,7 @@ function StopPicker({ label, value, onChange, name, knownStops, lang, labels }: 
             }
           }}
         />
-        <button type="button" onClick={find} disabled={state === "searching"} className="shrink-0 rounded-md border border-ink px-4 py-2">
+        <button type="button" onClick={find} disabled={state === "searching"} className="shrink-0 rounded-md border border-rule bg-surface px-4 py-2 hover:border-ink">
           {state === "searching" ? labels.searching : labels.find}
         </button>
       </div>
@@ -204,6 +204,7 @@ export function TripForm({ trip, knownStops, lang, labels, modes, onSave, onCanc
           {f.arrival}
           <input type="time" name="arrival" defaultValue={trip?.arrival ?? ""} className={input} />
         </label>
+        <hr className="border-rule sm:col-span-2" />
         <label className="block">
           {f.route}
           <input name="route" defaultValue={trip?.route ?? ""} className={input} />
@@ -247,7 +248,7 @@ export function TripForm({ trip, knownStops, lang, labels, modes, onSave, onCanc
         </p>
       )}
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button className="rounded-md bg-ink px-5 py-2.5 font-bold text-street">{f.save}</button>
+        <button className="rounded-md bg-led px-5 py-2.5 font-bold text-housing hover:brightness-110">{f.save}</button>
         <button type="button" onClick={onCancel} className="rounded-md border border-rule px-5 py-2.5">
           {f.cancel}
         </button>
