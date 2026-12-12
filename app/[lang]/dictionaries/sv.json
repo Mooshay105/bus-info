@@ -175,6 +175,7 @@
     "intro": "Logga varje buss-, tåg-, tunnelbane-, spårvagns- och färjeresa och se var du har varit. Resorna sparas bara i den här webbläsaren. Exportera dem för att spara en kopia eller flytta dem till en annan enhet.",
     "mapLabel": "Karta över dina resor",
     "fit": "Visa alla resor",
+    "routeCredit": "Linjesträckningar från trafikbolagens publicerade tidtabeller via {source}. Resor som inte hittas där ritas som raka linjer.",
     "noMap": "Kartan kunde inte laddas.",
     "noKey": "Kartan är inte inställd på den här sajten än.",
     "add": "Logga en resa",

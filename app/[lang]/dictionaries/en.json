@@ -175,6 +175,7 @@
     "intro": "Log every bus, train, metro, tram and ferry ride you take and see where you've been. Your trips are saved in this browser only. Export them to keep a copy or move them to another device.",
     "mapLabel": "Map of your trips",
     "fit": "Show all trips",
+    "routeCredit": "Routes from operators' published timetables via {source}. Trips not found there are drawn as straight lines.",
     "noMap": "The map couldn't load.",
     "noKey": "The map isn't set up on this site yet.",
     "add": "Log a trip",
