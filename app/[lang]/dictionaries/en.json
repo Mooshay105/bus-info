@@ -77,7 +77,7 @@
     "location": "Where it is",
     "lastSeen": "Seen {time}",
     "onRoute": "on route {route}",
-    "noLocation": "No position yet. This bus hasn't shown up in a live feed.",
+    "noLocation": "No position yet. This vehicle hasn't shown up in a live feed.",
     "openMap": "Open in Google Maps",
     "photos": "Photos",
     "noPhotos": "No photos yet. Upload the first one.",
@@ -93,7 +93,42 @@
     "notFound": "There's no bus with this ID.",
     "fleetGuessed": "Probable fleet number, worked out from the live feed's vehicle ID",
     "fleetGuessedShort": "probable",
-    "confirmFleet": "I've checked the fleet number on the bus and it's right"
+    "confirmFleet": "I've checked the fleet number on the bus and it's right",
+    "kind": "Type"
+  },
+  "map": {
+    "nav": "Live map",
+    "title": "Live map",
+    "intro": "Every bus, train, tram and ferry reporting to a live feed right now, in its route's official colours. Tap one to see its route.",
+    "jumpTo": "Go to",
+    "nearMe": "Near me",
+    "loading": "Loading the map…",
+    "zoomIn": "Zoom in to see vehicles.",
+    "countOne": "1 vehicle in view",
+    "count": "{n} vehicles in view",
+    "countCapped": "Showing {n} of {total} vehicles. Zoom in to see them all.",
+    "error": "Couldn't load vehicles. Trying again shortly.",
+    "noMap": "The map couldn't load.",
+    "noKey": "The live map isn't set up on this site yet.",
+    "route": "Route {route}",
+    "noRoute": "Route not given",
+    "seen": "Seen {time}",
+    "speed": "{kmh} km/h",
+    "details": {
+      "bus": "Bus details",
+      "train": "Train details",
+      "metro": "Metro details",
+      "tram": "Tram details",
+      "ferry": "Ferry details"
+    },
+    "modes": {
+      "bus": "Bus",
+      "train": "Train",
+      "metro": "Metro",
+      "tram": "Tram",
+      "ferry": "Ferry"
+    },
+    "noColour": "Grey: the operator doesn't publish route colours"
   },
   "add": {
     "title": "Add a bus",

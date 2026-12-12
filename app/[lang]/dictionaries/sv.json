@@ -77,7 +77,7 @@
     "location": "Var den är",
     "lastSeen": "Sågs {time}",
     "onRoute": "på linje {route}",
-    "noLocation": "Ingen position än. Bussen har inte synts i något realtidsflöde.",
+    "noLocation": "Ingen position än. Fordonet har inte synts i något realtidsflöde.",
     "openMap": "Öppna i Google Maps",
     "photos": "Bilder",
     "noPhotos": "Inga bilder än. Ladda upp den första.",
@@ -93,7 +93,42 @@
     "notFound": "Det finns ingen buss med det här ID:t.",
     "fleetGuessed": "Troligt vagnnummer, uträknat från fordons-ID:t i realtidsflödet",
     "fleetGuessedShort": "troligt",
-    "confirmFleet": "Jag har kollat vagnnumret på bussen och det stämmer"
+    "confirmFleet": "Jag har kollat vagnnumret på bussen och det stämmer",
+    "kind": "Typ"
+  },
+  "map": {
+    "nav": "Karta",
+    "title": "Karta live",
+    "intro": "Alla bussar, tåg, spårvagnar och båtar som syns i ett realtidsflöde just nu, i linjens officiella färg. Tryck på ett fordon för att se linjen.",
+    "jumpTo": "Gå till",
+    "nearMe": "Nära mig",
+    "loading": "Laddar kartan…",
+    "zoomIn": "Zooma in för att se fordon.",
+    "countOne": "1 fordon i vyn",
+    "count": "{n} fordon i vyn",
+    "countCapped": "Visar {n} av {total} fordon. Zooma in för att se alla.",
+    "error": "Kunde inte hämta fordon. Försöker igen snart.",
+    "noMap": "Kartan kunde inte laddas.",
+    "noKey": "Kartan är inte inställd på den här sajten än.",
+    "route": "Linje {route}",
+    "noRoute": "Linje saknas",
+    "seen": "Sågs {time}",
+    "speed": "{kmh} km/h",
+    "details": {
+      "bus": "Om bussen",
+      "train": "Om tåget",
+      "metro": "Om tunnelbanetåget",
+      "tram": "Om spårvagnen",
+      "ferry": "Om båten"
+    },
+    "modes": {
+      "bus": "Buss",
+      "train": "Tåg",
+      "metro": "Tunnelbana",
+      "tram": "Spårvagn",
+      "ferry": "Båt"
+    },
+    "noColour": "Grå: operatören publicerar inga linjefärger"
   },
   "add": {
     "title": "Lägg till en buss",

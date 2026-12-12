@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { relativeTime } from "@/lib/age";
 import type { LastSeen } from "@/lib/types";
 
 /** Props for the polling map of one bus. */
@@ -18,15 +19,6 @@ interface LiveMapProps {
 }
 
 const POLL_MS = 30_000;
-
-function ago(seconds: number, lang: string): string {
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
-  const diff = Math.round(seconds - Date.now() / 1000);
-  if (Math.abs(diff) < 60) return rtf.format(diff, "second");
-  if (Math.abs(diff) < 3600) return rtf.format(Math.round(diff / 60), "minute");
-  if (Math.abs(diff) < 86400) return rtf.format(Math.round(diff / 3600), "hour");
-  return rtf.format(Math.round(diff / 86400), "day");
-}
 
 export function LiveMap({ busId, initial, embedKey, lang, labels }: LiveMapProps) {
   const [seen, setSeen] = useState(initial);
@@ -67,7 +59,7 @@ export function LiveMap({ busId, initial, embedKey, lang, labels }: LiveMapProps
       ) : null}
       <figcaption className="mt-2 flex flex-wrap justify-between gap-2 text-sm">
         <span>
-          {labels.lastSeen.replace("{time}", ago(seen.seen_at, lang))}
+          {labels.lastSeen.replace("{time}", relativeTime(seen.seen_at, lang))}
           {seen.route_id ? ` ${labels.onRoute.replace("{route}", seen.route_id)}` : ""}
         </span>
         <a href={`https://www.google.com/maps?q=${where}`} className="text-stop underline" target="_blank" rel="noreferrer">
