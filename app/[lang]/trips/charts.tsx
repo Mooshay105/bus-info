@@ -90,7 +90,7 @@ export function TopCard({ title, ranking, by, totalLabel, empty, format, classNa
   const max = Math.max(1, ...list.entries.map((e) => e[by]));
   return (
     <section className={`sign flex flex-col px-4 pb-4 pt-3 ${className}`}>
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <h3 className="sign-text text-xl uppercase">{title}</h3>
         <p className="shrink-0 text-sm text-[#f2e6c9]">
           <span className="font-bold tabular-nums text-led">{format(list.total)}</span> {totalLabel}
@@ -101,7 +101,7 @@ export function TopCard({ title, ranking, by, totalLabel, empty, format, classNa
           {list.entries.map((entry) => (
             <li
               key={entry.name}
-              className={`grid items-center gap-3 text-sm text-[#f2e6c9] ${by === "km" ? "grid-cols-[minmax(0,1fr)_minmax(4rem,35%)_4.5rem]" : "grid-cols-[minmax(0,1fr)_minmax(4rem,40%)_2rem]"}`}
+              className={`grid items-center gap-3 text-sm text-[#f2e6c9] ${by === "km" ? "grid-cols-[minmax(0,1fr)_minmax(3.5rem,30%)_5.25rem]" : "grid-cols-[minmax(0,1fr)_minmax(4rem,40%)_2.5rem]"}`}
             >
               <span className="truncate" title={entry.name}>
                 {entry.name}
@@ -112,7 +112,7 @@ export function TopCard({ title, ranking, by, totalLabel, empty, format, classNa
                   style={{ width: `${Math.max(4, (entry[by] / max) * 100)}%` }}
                 />
               </span>
-              <span className="min-w-[3ch] text-right font-bold tabular-nums text-led">
+              <span className="whitespace-nowrap text-right font-bold tabular-nums text-led">
                 {by === "trips" ? format(entry.trips) : `${format(Math.round(entry.km))} km`}
               </span>
             </li>

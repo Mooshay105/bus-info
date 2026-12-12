@@ -158,8 +158,8 @@ export function TripLog({ lang, labels, modes }: TripLogProps) {
         <p className="mt-6 rounded-md border border-dashed border-rule p-6 text-muted">{labels.empty}</p>
       ) : (
         <>
-          <section className="mt-6 grid divide-y divide-rule overflow-hidden rounded-md border border-rule bg-surface shadow-sm sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
-            <div className="px-5 py-4">
+          <section className="mt-6 grid gap-px overflow-hidden rounded-md border border-rule bg-rule shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div className="bg-surface px-5 py-4">
               <p>
                 <span className="text-3xl font-bold tabular-nums sm:text-4xl">{format(stats.trips)}</span>{" "}
                 <span className="text-lg text-muted">{stats.trips === 1 ? labels.summary.tripsOne : labels.summary.trips}</span>
@@ -168,7 +168,7 @@ export function TripLog({ lang, labels, modes }: TripLogProps) {
                 {format(stats.years.length)} {stats.years.length === 1 ? labels.charts.yearsTotalOne : labels.charts.yearsTotal}
               </p>
             </div>
-            <div className="px-5 py-4">
+            <div className="bg-surface px-5 py-4">
               <p>
                 <span className="text-3xl font-bold tabular-nums sm:text-4xl">{format(Math.round(stats.km))}</span>{" "}
                 <span className="text-lg text-muted">{labels.summary.km}</span>
@@ -178,7 +178,7 @@ export function TripLog({ lang, labels, modes }: TripLogProps) {
               </p>
               <p className="text-xs text-muted">{labels.summary.straightLine}</p>
             </div>
-            <div className="px-5 py-4">
+            <div className="bg-surface px-5 py-4">
               <p className="whitespace-nowrap">
                 <span className="text-3xl font-bold tabular-nums sm:text-4xl">{format(hours)}</span>{" "}
                 <span className="text-lg text-muted">{labels.summary.hours}</span>{" "}
@@ -187,7 +187,7 @@ export function TripLog({ lang, labels, modes }: TripLogProps) {
               </p>
               <p className="mt-1 text-sm text-muted">{fill(labels.summary.days, { n: decimals.format(stats.minutes / 1440) })}</p>
             </div>
-            <div className="px-5 py-4">
+            <div className="bg-surface px-5 py-4">
               <p>
                 <span className="text-3xl font-bold tabular-nums sm:text-4xl">{decimals.format(stats.co2Kg)}</span>{" "}
                 <span className="text-lg text-muted">{labels.summary.co2}</span>
