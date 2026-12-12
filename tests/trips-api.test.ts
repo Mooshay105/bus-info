@@ -67,3 +67,14 @@ describe("trips API", () => {
     expect(await list()).toEqual(["c", "b"]);
   });
 });
+
+describe("databaseHost", () => {
+  test("shows the Turso host without the token, or the file path", async () => {
+    const { databaseHost } = await import("../lib/db");
+    const saved = process.env.TURSO_DATABASE_URL;
+    process.env.TURSO_DATABASE_URL = "libsql://buss-info-example.turso.io?authToken=secret";
+    expect(databaseHost()).toBe("buss-info-example.turso.io");
+    process.env.TURSO_DATABASE_URL = saved;
+    expect(databaseHost()).toBe(saved!);
+  });
+});

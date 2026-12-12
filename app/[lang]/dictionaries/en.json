@@ -141,6 +141,7 @@
   },
   "admin": {
     "title": "Review queue",
+    "database": "Database: {host}",
     "edits": "Edits",
     "photos": "Photos",
     "newBus": "New bus",

@@ -141,6 +141,7 @@
   },
   "admin": {
     "title": "Granskningskö",
+    "database": "Databas: {host}",
     "edits": "Ändringar",
     "photos": "Bilder",
     "newBus": "Ny buss",
