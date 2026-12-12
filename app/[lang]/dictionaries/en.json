@@ -168,5 +168,139 @@
     "GB": "United Kingdom",
     "AU": "Australia",
     "NZ": "New Zealand"
+  },
+  "trips": {
+    "nav": "My trips",
+    "title": "My trips",
+    "intro": "Log every bus, train, metro, tram and ferry ride you take and see where you've been. Your trips are saved in this browser only. Export them to keep a copy or move them to another device.",
+    "mapLabel": "Map of your trips",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Show all trips",
+    "add": "Log a trip",
+    "empty": "No trips yet. Log your first ride to start your map.",
+    "loading": "Loading your trips…",
+    "summary": {
+      "trips": "trips",
+      "tripsOne": "trip",
+      "km": "km",
+      "aroundEarth": "{n}× around the Earth",
+      "straightLine": "measured stop to stop",
+      "hours": "h",
+      "minutes": "min",
+      "days": "{n} days on board",
+      "co2": "kg CO₂e",
+      "co2Note": "UK government averages per passenger-km"
+    },
+    "breakdowns": {
+      "mode": "Vehicle",
+      "seat": "Seat",
+      "reason": "Reason"
+    },
+    "seats": {
+      "window": "window",
+      "aisle": "aisle",
+      "standing": "standing",
+      "unknown": "not given"
+    },
+    "reasons": {
+      "commute": "commute",
+      "leisure": "leisure",
+      "business": "business",
+      "other": "other",
+      "unknown": "not given"
+    },
+    "modesLower": {
+      "bus": "bus",
+      "train": "train",
+      "metro": "metro",
+      "tram": "tram",
+      "ferry": "ferry"
+    },
+    "top": {
+      "stops": "Top stops",
+      "routes": "Top routes",
+      "operators": "Top operators",
+      "vehicles": "Top vehicles",
+      "journeys": "Top journeys",
+      "totalStops": "stops",
+      "totalRoutes": "routes",
+      "totalOperators": "operators",
+      "totalVehicles": "vehicles",
+      "totalJourneys": "journeys",
+      "byTrips": "Trips",
+      "byKm": "Distance",
+      "none": "Nothing logged yet."
+    },
+    "charts": {
+      "years": "Trips per year",
+      "yearsTotal": "years of travelling",
+      "yearsTotalOne": "year of travelling",
+      "months": "Trips per month",
+      "weekdays": "Trips per weekday",
+      "monthNames": [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec"
+      ],
+      "weekdayNames": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ]
+    },
+    "list": {
+      "title": "All trips",
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmDelete": "Delete this trip?",
+      "export": "Export trips",
+      "import": "Import trips",
+      "imported": "Imported {n} trips.",
+      "importSkipped": "Imported {n} trips. Skipped {skipped} that weren't valid.",
+      "importFailed": "That file isn't a trip export.",
+      "saveFailed": "Couldn't save. This browser blocks storage for this site.",
+      "route": "Route {route}"
+    },
+    "form": {
+      "addTitle": "Log a trip",
+      "editTitle": "Edit trip",
+      "mode": "Vehicle",
+      "date": "Date",
+      "departure": "Departed",
+      "arrival": "Arrived",
+      "from": "From",
+      "to": "To",
+      "stopPlaceholder": "Stop or station name",
+      "find": "Find",
+      "searching": "Searching…",
+      "noResults": "Nothing found. Try adding the town name.",
+      "searchFailed": "Search didn't work. Try again in a moment.",
+      "pickStop": "Choose a place",
+      "chosen": "Placed at {lat}, {lon}",
+      "searchCredit": "Stop search by OpenStreetMap.",
+      "needStop": "Find and choose both stops so they can go on the map.",
+      "route": "Route or line",
+      "operator": "Operator",
+      "vehicle": "Fleet number or plate",
+      "seat": "Seat",
+      "reason": "Reason",
+      "notGiven": "Not given",
+      "save": "Save trip",
+      "cancel": "Cancel"
+    }
   }
 }
