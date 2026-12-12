@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { connection } from "next/server";
 import { getUserId } from "@/lib/auth";
 import { getDictionary, getLocale, type Dictionary, type Locale } from "../dictionaries";
@@ -64,7 +65,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   await connection();
 
   const userId = await getUserId();
-  if (!isAdmin(userId)) return <p className="mt-6">{dict.admin.forbidden}</p>;
+  if (!isAdmin(userId)) forbidden();
 
   const db = await getDb();
   const [edits, photos] = await Promise.all([
