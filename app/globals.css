@@ -53,26 +53,28 @@ body {
   color: var(--ink);
 }
 
-.sign {
-  background-color: var(--housing);
-  background-image: radial-gradient(circle, var(--led-off) 1.1px, transparent 1.5px);
-  background-size: 7px 7px;
-  border: 6px solid var(--housing-edge);
-  border-radius: 12px;
-  box-shadow: inset 0 2px 14px rgb(0 0 0 / 0.6);
-}
+@layer components {
+  .sign {
+    background-color: var(--housing);
+    background-image: radial-gradient(circle, var(--led-off) 1.1px, transparent 1.5px);
+    background-size: 7px 7px;
+    border: 6px solid var(--housing-edge);
+    border-radius: 12px;
+    box-shadow: inset 0 2px 14px rgb(0 0 0 / 0.6);
+  }
 
-.sign-text {
-  font-family: var(--font-doto);
-  font-weight: 800;
-  color: var(--led);
-  text-shadow: 0 0 6px rgb(255 178 26 / 0.55);
-  letter-spacing: 0.04em;
-}
+  .sign-text {
+    font-family: var(--font-doto);
+    font-weight: 800;
+    color: var(--led);
+    text-shadow: 0 0 6px rgb(255 178 26 / 0.55);
+    letter-spacing: 0.04em;
+  }
 
-.sign-text::placeholder {
-  color: rgb(255 178 26 / 0.35);
-  text-shadow: none;
+  .sign-text::placeholder {
+    color: rgb(255 178 26 / 0.35);
+    text-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

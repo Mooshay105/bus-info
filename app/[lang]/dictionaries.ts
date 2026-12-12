@@ -29,6 +29,4 @@ export async function getDictionary(locale?: Locale): Promise<Dictionary> {
   return dictionaries[locale ?? (await getLocale())]();
 }
 
-export function fill(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ""));
-}
+export { fill } from "@/lib/text";

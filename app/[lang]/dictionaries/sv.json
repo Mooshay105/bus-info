@@ -168,5 +168,140 @@
     "GB": "Storbritannien",
     "AU": "Australien",
     "NZ": "Nya Zeeland"
+  },
+  "trips": {
+    "nav": "Mina resor",
+    "title": "Mina resor",
+    "intro": "Logga varje buss-, tåg-, tunnelbane-, spårvagns- och färjeresa och se var du har varit. Resorna sparas bara i den här webbläsaren. Exportera dem för att spara en kopia eller flytta dem till en annan enhet.",
+    "mapLabel": "Karta över dina resor",
+    "zoomIn": "Zooma in",
+    "zoomOut": "Zooma ut",
+    "fit": "Visa alla resor",
+    "add": "Logga en resa",
+    "empty": "Inga resor än. Logga din första resa för att starta kartan.",
+    "loading": "Laddar dina resor…",
+    "summary": {
+      "trips": "resor",
+      "tripsOne": "resa",
+      "km": "km",
+      "aroundEarth": "{n} varv runt jorden",
+      "straightLine": "mätt från hållplats till hållplats",
+      "hours": "h",
+      "minutes": "min",
+      "days": "{n} dygn ombord",
+      "co2": "kg CO₂e",
+      "co2Note": "brittiska myndigheters snitt per personkilometer"
+    },
+    "breakdowns": {
+      "mode": "Fordon",
+      "seat": "Plats",
+      "reason": "Syfte"
+    },
+    "seats": {
+      "window": "fönster",
+      "aisle": "gång",
+      "standing": "stående",
+      "unknown": "ej angivet"
+    },
+    "reasons": {
+      "commute": "pendling",
+      "leisure": "fritid",
+      "business": "jobb",
+      "other": "annat",
+      "unknown": "ej angivet"
+    },
+    "modesLower": {
+      "bus": "buss",
+      "train": "tåg",
+      "metro": "tunnelbana",
+      "tram": "spårvagn",
+      "ferry": "färja"
+    },
+    "top": {
+      "stops": "Vanligaste hållplatser",
+      "routes": "Vanligaste linjer",
+      "operators": "Vanligaste operatörer",
+      "vehicles": "Vanligaste fordon",
+      "journeys": "Vanligaste sträckor",
+      "totalStops": "hållplatser",
+      "totalRoutes": "linjer",
+      "totalOperators": "operatörer",
+      "totalVehicles": "fordon",
+      "totalJourneys": "sträckor",
+      "byTrips": "Resor",
+      "byKm": "Sträcka",
+      "none": "Inget loggat än.",
+      "rankBy": "Sortera efter"
+    },
+    "charts": {
+      "years": "Resor per år",
+      "yearsTotal": "års resande",
+      "yearsTotalOne": "års resande",
+      "months": "Resor per månad",
+      "weekdays": "Resor per veckodag",
+      "monthNames": [
+        "jan",
+        "feb",
+        "mar",
+        "apr",
+        "maj",
+        "jun",
+        "jul",
+        "aug",
+        "sep",
+        "okt",
+        "nov",
+        "dec"
+      ],
+      "weekdayNames": [
+        "mån",
+        "tis",
+        "ons",
+        "tor",
+        "fre",
+        "lör",
+        "sön"
+      ]
+    },
+    "list": {
+      "title": "Alla resor",
+      "edit": "Ändra",
+      "delete": "Ta bort",
+      "confirmDelete": "Ta bort den här resan?",
+      "export": "Exportera resor",
+      "import": "Importera resor",
+      "imported": "Importerade {n} resor.",
+      "importSkipped": "Importerade {n} resor. Hoppade över {skipped} som inte var giltiga.",
+      "importFailed": "Filen är ingen export av resor.",
+      "saveFailed": "Kunde inte spara. Webbläsaren blockerar lagring för den här sidan.",
+      "route": "Linje {route}"
+    },
+    "form": {
+      "addTitle": "Logga en resa",
+      "editTitle": "Ändra resa",
+      "mode": "Fordon",
+      "date": "Datum",
+      "departure": "Avgick",
+      "arrival": "Ankom",
+      "from": "Från",
+      "to": "Till",
+      "stopPlaceholder": "Hållplats eller station",
+      "find": "Sök",
+      "searching": "Söker…",
+      "noResults": "Hittade inget. Prova att lägga till ortnamnet.",
+      "searchFailed": "Sökningen fungerade inte. Försök igen om en stund.",
+      "pickStop": "Välj en plats",
+      "chosen": "Placerad vid {lat}, {lon}",
+      "searchCredit": "Hållplatssökning från OpenStreetMap.",
+      "needStop": "Sök och välj båda hållplatserna så att de hamnar på kartan.",
+      "route": "Linje",
+      "operator": "Operatör",
+      "vehicle": "Fordonsnummer eller registreringsnummer",
+      "seat": "Plats",
+      "reason": "Syfte",
+      "notGiven": "Ej angivet",
+      "save": "Spara resa",
+      "cancel": "Avbryt"
+    }
   }
 }
