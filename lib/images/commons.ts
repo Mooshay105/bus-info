@@ -9,6 +9,7 @@ interface CommonsResponse {
       string,
       {
         title: string;
+        index?: number;
         imageinfo?: {
           url: string;
           thumburl?: string;
@@ -50,21 +51,34 @@ function plain(html: string | undefined): string {
 }
 
 /**
+ * Builds a pattern that finds a search term as written, so "2566 ST" matches "2566 ST", "2566ST" or "2566-ST"
+ * but not "2566. St. Petersburg" or "(2566) St Andrews", which Commons search treats as the same phrase.
+ * @param term Search term, such as a plate or "operator + fleet number".
+ * @returns Case-insensitive pattern for the term with only spaces, hyphens or underscores between its words.
+ */
+function termPattern(term: string): RegExp {
+  const words = term.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new RegExp(`(?<![\\p{L}\\p{N}])${words.join("[\\s_-]*")}(?![\\p{L}\\p{N}])`, "iu");
+}
+
+/**
  * Runs one Wikimedia Commons image search, cached for a day.
+ * Keeps only files whose title or description contains one of the terms as written.
  * Throws when the request fails, so a failure is not cached as "no photos".
- * @param phrases Quoted search phrases, OR-ed together.
+ * @param terms Search terms, OR-ed together.
  * @returns Up to 8 photos with attribution.
  */
-async function searchCommons(phrases: string[]): Promise<Photo[]> {
+async function searchCommons(terms: string[]): Promise<Photo[]> {
   "use cache";
   cacheLife("days");
+  const patterns = terms.map(termPattern);
   const params = new URLSearchParams({
     action: "query",
     format: "json",
     generator: "search",
-    gsrsearch: phrases.join(" OR "),
+    gsrsearch: terms.map((t) => `"${t}"`).join(" OR "),
     gsrnamespace: "6",
-    gsrlimit: "8",
+    gsrlimit: "20",
     prop: "imageinfo",
     iiprop: "url|mime|extmetadata",
     iiurlwidth: "800",
@@ -75,9 +89,12 @@ async function searchCommons(phrases: string[]): Promise<Photo[]> {
   });
   if (!res.ok) throw new Error(`Commons answered HTTP ${res.status}`);
   const body = (await res.json()) as CommonsResponse;
-  return Object.values(body.query?.pages ?? {}).flatMap((page) => {
+  const pages = Object.values(body.query?.pages ?? {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  const photos = pages.flatMap((page) => {
     const info = page.imageinfo?.[0];
     if (!info || !/^image\/(jpeg|png|webp)$/.test(info.mime ?? "")) return [];
+    const text = `${page.title} ${plain(info.extmetadata?.ImageDescription?.value)}`;
+    if (!patterns.some((p) => p.test(text))) return [];
     return [
       {
         url: withoutQuery(info.url),
@@ -89,15 +106,16 @@ async function searchCommons(phrases: string[]): Promise<Photo[]> {
       },
     ];
   });
+  return photos.slice(0, 8);
 }
 
 /**
  * Searches Wikimedia Commons for photos of a bus.
- * @param terms Search phrases, e.g. the plate and "fleet number + operator"; each is quoted and OR-ed.
+ * @param terms Search phrases, e.g. the plate and "fleet number + operator"; each is quoted and OR-ed, and a photo must mention one as written.
  * @returns Up to 8 photos with attribution; empty when nothing matches or the search fails.
  */
 export async function commonsPhotos(terms: string[]): Promise<Photo[]> {
-  const phrases = terms.filter((t) => t.trim().length >= 3).map((t) => `"${t.replace(/"/g, "")}"`);
+  const phrases = terms.map((t) => t.replace(/"/g, "").trim()).filter((t) => t.length >= 3 && /[\p{L}\p{N}]/u.test(t));
   if (phrases.length === 0) return [];
   try {
     return await searchCommons(phrases);

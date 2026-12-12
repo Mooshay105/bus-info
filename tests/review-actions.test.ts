@@ -12,7 +12,7 @@ process.env.UPLOADTHING_TOKEN = "test";
 
 mock.module("server-only", () => ({}));
 mock.module("@/lib/auth", () => ({ getUserId: async () => "admin_1", getAuthorName: async () => "Admin" }));
-mock.module("next/cache", () => ({ revalidatePath: () => {} }));
+mock.module("next/cache", () => ({ cacheLife: () => {}, revalidatePath: () => {} }));
 mock.module("next/navigation", () => ({ redirect: (to: string) => calls.push(`redirect ${to}`) }));
 mock.module("next/server", () => ({ after: () => {} }));
 mock.module("uploadthing/server", () => ({
