@@ -1,6 +1,6 @@
 import type { Client } from "@libsql/client";
 import { sql } from "drizzle-orm";
-import { index, integer, real, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type { Country } from "../lib/types";
 
 /** SQL default that stamps a row with the current UTC time as "YYYY-MM-DD HH:MM:SS". */
@@ -149,6 +149,22 @@ export const lastSeen = sqliteTable("last_seen", {
   seen_at: integer().notNull(),
 });
 
+/** Trips signed-in users logged, one row per trip, so the log follows them across devices. */
+export const trips = sqliteTable(
+  "trips",
+  {
+    /** Clerk id of the traveller. */
+    user_id: text().notNull(),
+    /** Trip id from the log, unique per user. */
+    id: text().notNull(),
+    /** The trip as JSON, in the shape lib/trips.ts reads. */
+    data: text().notNull(),
+    /** When the row was last written. */
+    updated_at: text().notNull().default(NOW),
+  },
+  (t) => [primaryKey({ columns: [t.user_id, t.id] })],
+);
+
 /** SQL that creates every table and index on a new database. Safe to run repeatedly. Must stay in step with the tables above. */
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS operators (
@@ -223,6 +239,14 @@ CREATE TABLE IF NOT EXISTS last_seen (
   speed REAL,
   route_id TEXT,
   seen_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS trips (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, id)
 );
 `;
 

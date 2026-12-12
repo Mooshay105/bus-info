@@ -173,6 +173,7 @@
     "nav": "Mina resor",
     "title": "Mina resor",
     "intro": "Logga varje buss-, tåg-, tunnelbane-, spårvagns- och färjeresa och se var du har varit. Resorna sparas bara i den här webbläsaren. Exportera dem för att spara en kopia eller flytta dem till en annan enhet.",
+    "introAccount": "Logga varje buss-, tåg-, tunnelbane-, spårvagns- och färjeresa du gör och se var du har varit. Dina resor sparas på ditt konto, så de finns på alla enheter där du loggar in.",
     "mapLabel": "Karta över dina resor",
     "fit": "Visa alla resor",
     "routeCredit": "Linjesträckningar från trafikbolagens publicerade tidtabeller via {source}. Resor som inte hittas där ritas som raka linjer.",
@@ -275,6 +276,7 @@
       "importSkipped": "Importerade {n} resor. Hoppade över {skipped} som inte var giltiga.",
       "importFailed": "Filen är ingen export av resor.",
       "saveFailed": "Kunde inte spara. Webbläsaren blockerar lagring för den här sidan.",
+      "syncFailed": "Kunde inte spara till ditt konto. Kontrollera anslutningen; dina senaste ändringar kan försvinna om du lämnar sidan.",
       "route": "Linje {route}"
     },
     "form": {

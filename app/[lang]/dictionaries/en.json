@@ -173,6 +173,7 @@
     "nav": "My trips",
     "title": "My trips",
     "intro": "Log every bus, train, metro, tram and ferry ride you take and see where you've been. Your trips are saved in this browser only. Export them to keep a copy or move them to another device.",
+    "introAccount": "Log every bus, train, metro, tram and ferry ride you take and see where you've been. Your trips are saved to your account, so they're on every device you sign in on.",
     "mapLabel": "Map of your trips",
     "fit": "Show all trips",
     "routeCredit": "Routes from operators' published timetables via {source}. Trips not found there are drawn as straight lines.",
@@ -275,6 +276,7 @@
       "importSkipped": "Imported {n} trips. Skipped {skipped} that weren't valid.",
       "importFailed": "That file isn't a trip export.",
       "saveFailed": "Couldn't save. This browser blocks storage for this site.",
+      "syncFailed": "Couldn't save to your account. Check your connection; your latest changes may be lost if you leave this page.",
       "route": "Route {route}"
     },
     "form": {
