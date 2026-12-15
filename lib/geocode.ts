@@ -1,3 +1,4 @@
+import { timeoutSignal } from "./abort";
 import type { TripStop } from "./trips";
 
 /** Transitous's geocoder. It knows every stop in the timetables it carries, plus OpenStreetMap places and addresses, and forgives small spelling mistakes. The form only searches when asked. */
@@ -34,7 +35,11 @@ export interface GeocodeMatch {
  * @returns Up to six stops, each labelled with the areas it lies in, smallest first, or its own name when no areas are known.
  */
 export function toStops(matches: GeocodeMatch[]): (TripStop & { label: string })[] {
-  return matches.slice(0, SEARCH_LIMIT).map((match) => {
+  return matches.filter((match) =>
+    typeof match?.name === "string" && match.name.trim() &&
+    Number.isFinite(match.lat) && Math.abs(match.lat) <= 90 &&
+    Number.isFinite(match.lon) && Math.abs(match.lon) <= 180
+  ).slice(0, SEARCH_LIMIT).map((match) => {
     const areas = [...(match.areas ?? [])].sort((a, b) => b.adminLevel - a.adminLevel).map((area) => area.name);
     return { name: match.name, label: areas.join(", ") || match.name, lat: match.lat, lon: match.lon };
   });
@@ -51,7 +56,7 @@ export function toStops(matches: GeocodeMatch[]): (TripStop & { label: string })
 export async function searchStops(query: string, lang: string, near?: TripStop | null, signal?: AbortSignal): Promise<(TripStop & { label: string })[]> {
   const params = new URLSearchParams({ text: query, language: lang });
   if (near) params.set("place", `${near.lat},${near.lon}`);
-  const res = await fetch(`${GEOCODE_URL}?${params}`, { signal });
+  const res = await fetch(`${GEOCODE_URL}?${params}`, { signal: timeoutSignal(15_000, signal) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return toStops((await res.json()) as GeocodeMatch[]);
 }

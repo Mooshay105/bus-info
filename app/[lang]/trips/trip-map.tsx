@@ -48,6 +48,10 @@ function routeKey(trip: Trip): string {
   return [trip.mode, trip.route?.trim().toLowerCase() ?? "", place(trip.from), place(trip.to)].join("|");
 }
 
+function drawnFrom(trip: Trip, shape: string | undefined): string {
+  return shape ?? `${trip.from.lat},${trip.from.lon}|${trip.to.lat},${trip.to.lon}`;
+}
+
 function routeUrl(trip: Trip): string {
   const params = new URLSearchParams({
     mode: trip.mode,
@@ -100,11 +104,19 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
   const element = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GoogleMap | null>(null);
   const apiRef = useRef<GoogleMapsApi | null>(null);
-  const linesRef = useRef<Polyline[]>([]);
+  const linesRef = useRef(new Map<string, { from: string; lines: Polyline[] }>());
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [routes, setRoutes] = useState<Record<string, string>>(() => (typeof window === "undefined" ? {} : readRoutes()));
-  const triedRef = useRef(new Set<string>());
+  const routes = useRef<Record<string, string> | null>(null);
+  const missing = useRef(new Set<string>());
+  const journeys = useMemo(() => {
+    const byRoute = new Map<string, Trip>();
+    for (const trip of trips) {
+      const key = routeKey(trip);
+      if (!byRoute.has(key)) byRoute.set(key, trip);
+    }
+    return byRoute;
+  }, [trips]);
 
   const stops = useMemo(() => {
     const seen = new Map<string, TripStop>();
@@ -141,6 +153,7 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
     const container = element.current;
     if (!apiKey || !container) return;
     let active = true;
+    const lines = linesRef.current;
     const cleanups: (() => void)[] = [];
     onGoogleMapsAuthFailure(() => {
       if (active) setFailed(true);
@@ -191,57 +204,14 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
 
     return () => {
       active = false;
-      for (const line of linesRef.current) line.setMap(null);
-      linesRef.current = [];
+      for (const drawn of lines.values()) for (const line of drawn.lines) line.setMap(null);
+      lines.clear();
       for (const cleanup of cleanups) cleanup();
       mapRef.current = null;
       apiRef.current = null;
       setReady(false);
     };
   }, [apiKey, lang]);
-
-  const routesRef = useRef(routes);
-  const keepRef = useRef(new Set<string>());
-  useEffect(() => {
-    routesRef.current = routes;
-    keepRef.current = new Set(trips.map(routeKey));
-  }, [routes, trips]);
-
-  useEffect(() => {
-    const tried = triedRef.current;
-    const queue: [string, string][] = [];
-    for (const trip of trips) {
-      const key = routeKey(trip);
-      if (routesRef.current[key] || tried.has(key)) continue;
-      tried.add(key);
-      queue.push([key, routeUrl(trip)]);
-    }
-    if (!queue.length) return;
-    let active = true;
-    const work = async () => {
-      for (let next = queue.shift(); next && active; next = queue.shift()) {
-        const [key, url] = next;
-        try {
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const { path } = (await res.json()) as { path: string | null };
-          if (!path) continue;
-          setRoutes((current) => {
-            const updated = { ...current, [key]: path };
-            saveRoutes(updated, keepRef.current);
-            return updated;
-          });
-        } catch {
-          tried.delete(key);
-        }
-      }
-    };
-    for (let i = 0; i < ROUTE_FETCHES; i++) work();
-    return () => {
-      active = false;
-      for (const [key] of queue) tried.delete(key);
-    };
-  }, [trips]);
 
   useEffect(() => {
     if (ready) fitStops(stops);
@@ -250,19 +220,24 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     const google = apiRef.current;
-    if (!ready || !map || !google) return;
+    if (!ready || failed || !map || !google) return;
+    const lines = linesRef.current;
+    const cache = routes.current ??= readRoutes();
+    const absent = missing.current;
+    const keep = new Set(journeys.keys());
+    const queue: string[] = [];
+    const controller = new AbortController();
 
-    for (const line of linesRef.current) line.setMap(null);
-    const nextLines: Polyline[] = [];
-    for (const trip of trips) {
-      const shape = routes[routeKey(trip)];
+    const draw = (key: string, trip: Trip, shape?: string) => {
+      for (const line of lines.get(key)?.lines ?? []) line.setMap(null);
+      const pair: Polyline[] = [];
       const path = shape
         ? decodePolyline(shape).map(([lat, lng]) => ({ lat, lng }))
         : [
             { lat: trip.from.lat, lng: trip.from.lon },
             { lat: trip.to.lat, lng: trip.to.lon },
           ];
-      nextLines.push(
+      pair.push(
         new google.Polyline({
           path,
           geodesic: !shape,
@@ -274,7 +249,7 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
           map,
         }),
       );
-      nextLines.push(
+      pair.push(
         new google.Polyline({
           path,
           geodesic: !shape,
@@ -286,14 +261,63 @@ export function TripMap({ apiKey, lang, trips, labels }: TripMapProps) {
           map,
         }),
       );
-    }
-    linesRef.current = nextLines;
+      lines.set(key, { from: drawnFrom(trip, shape), lines: pair });
+    };
 
+    for (const [key, drawn] of lines) {
+      if (keep.has(key)) continue;
+      for (const line of drawn.lines) line.setMap(null);
+      lines.delete(key);
+    }
+    for (const [key, trip] of journeys) {
+      if (lines.get(key)?.from !== drawnFrom(trip, cache[key])) draw(key, trip, cache[key]);
+      if (!cache[key] && !absent.has(key)) queue.push(key);
+    }
+
+    let index = 0;
+    let dirty = false;
+    const flush = () => {
+      if (dirty) saveRoutes(cache, keep);
+      dirty = false;
+    };
+    const work = async () => {
+      while (index < queue.length && !controller.signal.aborted) {
+        const key = queue[index++];
+        const trip = journeys.get(key)!;
+        try {
+          const res = await fetch(routeUrl(trip), { signal: controller.signal });
+          if (!res.ok) continue;
+          const { path } = (await res.json()) as { path: string | null };
+          if (controller.signal.aborted || mapRef.current !== map) return;
+          if (!path) {
+            absent.add(key);
+            continue;
+          }
+          cache[key] = path;
+          dirty = true;
+          draw(key, trip, path);
+        } catch {
+          continue;
+        }
+      }
+    };
+    void Promise.all(Array.from({ length: ROUTE_FETCHES }, work)).then(flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      controller.abort();
+      flush();
+    };
+  }, [ready, failed, journeys]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
     const old: DataFeature[] = [];
     map.data.forEach((feature) => old.push(feature));
     for (const feature of old) map.data.remove(feature);
     map.data.addGeoJson(stopGeoJson(stops));
-  }, [ready, trips, stops, routes]);
+  }, [ready, stops]);
 
   if (!apiKey) return <p className="rounded-md border border-dashed border-rule p-6 text-muted">{labels.noKey}</p>;
 

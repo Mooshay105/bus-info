@@ -113,7 +113,7 @@ export const MAP_PLACES: MapPlace[] = [
  * @returns The box, or null when the value is missing, malformed, crosses the antimeridian or spans more than MAX_BOX_DEGREES.
  */
 export function parseBox(value: string | null): Box | null {
-  const parts = value?.split(",").map(Number);
+  const parts = value?.split(",").map((part) => part.trim() ? Number(part) : NaN);
   if (parts?.length !== 4 || parts.some((n) => !Number.isFinite(n))) return null;
   const [west, south, east, north] = parts;
   if (west < -180 || east > 180 || south < -90 || north > 90) return null;

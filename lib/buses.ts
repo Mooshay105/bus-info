@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { buses, lastSeen } from "@/db/schema";
 import { selectBuses, upsertLastSeen, upsertOperator } from "@/db/queries";
+import type { Queryable } from "@/db/client";
 import { getDb } from "./db";
 import { normalizeKey } from "./normalize";
 import { EDITABLE_FIELDS, type Bus, type BusChanges, type Country, type EditableField, type LastSeen, type VehiclePosition } from "./types";
@@ -64,8 +65,8 @@ export async function busesForVehicles(
  * @param feedId Realtime feed the operator uses, if any.
  * @returns The operator id.
  */
-export async function operatorId(name: string, country: Country, feedId: string | null = null): Promise<number> {
-  const row = await upsertOperator(await getDb(), name, country, feedId).get();
+export async function operatorId(name: string, country: Country, feedId: string | null = null, db?: Queryable): Promise<number> {
+  const row = await upsertOperator(db ?? (await getDb()), name, country, feedId).get();
   return row!.id;
 }
 
@@ -168,9 +169,11 @@ export async function getLastSeen(busId: number): Promise<LastSeen | undefined> 
  * Applies approved changes to a bus, or creates the bus when busId is null.
  * @param busId Bus to update, or null for a new bus.
  * @param changes Field values to set; empty strings clear a field.
+ * @param conn Database or transaction to write with; the shared database when left out.
  * @returns The id of the updated or created bus.
  */
-export async function applyChanges(busId: number | null, changes: BusChanges): Promise<number> {
+export async function applyChanges(busId: number | null, changes: BusChanges, conn?: Queryable): Promise<number> {
+  const db = conn ?? (await getDb());
   const { operator_name, ...fields } = changes;
   const values: Record<string, string | number | null> = {};
   for (const [field, raw] of Object.entries(fields)) {
@@ -187,14 +190,13 @@ export async function applyChanges(busId: number | null, changes: BusChanges): P
 
   if (operator_name !== undefined) {
     if (operator_name.trim()) {
-      const bus = busId === null ? undefined : await getBus(busId);
+      const bus = busId === null ? undefined : await selectBuses(db).where(eq(buses.id, busId)).get();
       const country = (values.country ?? bus?.country ?? "SE") as Country;
-      values.operator_id = await operatorId(operator_name, country, (values.feed_id as string | null) ?? bus?.feed_id ?? null);
+      values.operator_id = await operatorId(operator_name, country, (values.feed_id as string | null) ?? bus?.feed_id ?? null, db);
     } else {
       values.operator_id = null;
     }
   }
-  const db = await getDb();
   const columns = values as Partial<typeof buses.$inferInsert>;
   if (busId === null) {
     const row = await db

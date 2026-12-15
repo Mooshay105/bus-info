@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MODES } from "@/lib/map";
 import { fill } from "@/lib/text";
 import { useTrips } from "@/lib/trip-store";
@@ -32,20 +32,24 @@ interface TripLogProps {
   labels: Dictionary["trips"];
   /** Names for each kind of vehicle. */
   modes: Dictionary["map"]["modes"];
-  /** Whether the visitor is signed in, so trips are saved to their account. */
-  signedIn: boolean;
+  /** Account tag of the signed-in visitor, whose trips are saved to their account, or null when signed out. */
+  account: string | null;
 }
 
 /** Slice colours for seat and reason breakdowns, with the last one for "not given". */
 const SLICE_COLOURS = ["#1d5ba6", "#e8590c", "#2b8a3e", "#ae3ec9", "#9ba6ae"];
 
-export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps) {
-  const { trips, save, ready, syncFailed } = useTrips(signedIn);
+export function TripLog({ apiKey, lang, labels, modes, account }: TripLogProps) {
+  const { trips, save, ready, syncFailed } = useTrips(account);
   const [editing, setEditing] = useState<Trip | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [rankBy, setRankBy] = useState<"trips" | "km">("trips");
   const fileInput = useRef<HTMLInputElement>(null);
   const formTop = useRef<HTMLDivElement>(null);
+  const current = useRef(trips);
+  useLayoutEffect(() => {
+    current.current = trips;
+  }, [trips]);
 
   const numbers = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const decimals = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }), [lang]);
@@ -84,13 +88,13 @@ export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps)
   };
 
   const importTrips = async (file: File) => {
-    const parsed = parseTrips(await file.text());
+    const parsed = await file.text().then(parseTrips, () => null);
     if (!parsed) {
       setMessage(labels.list.importFailed);
       return;
     }
     const template = parsed.skipped ? labels.list.importSkipped : labels.list.imported;
-    store(mergeTrips(trips, parsed.trips), fill(template, { n: parsed.trips.length, skipped: parsed.skipped }));
+    store(mergeTrips(current.current, parsed.trips), fill(template, { n: parsed.trips.length, skipped: parsed.skipped }));
   };
 
   const hours = Math.floor(stats.minutes / 60);
@@ -101,6 +105,7 @@ export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps)
       <div ref={formTop} className="flex scroll-mt-4 flex-wrap items-center gap-3">
         <button
           type="button"
+          disabled={!ready}
           onClick={() => openForm("new")}
           className="w-full rounded-md bg-led px-5 py-2.5 font-bold text-housing hover:brightness-110 sm:w-auto"
         >
@@ -109,7 +114,7 @@ export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps)
         <button type="button" onClick={exportTrips} disabled={!trips.length} className={secondary}>
           {labels.list.export}
         </button>
-        <button type="button" onClick={() => fileInput.current?.click()} className={secondary}>
+        <button type="button" disabled={!ready} onClick={() => fileInput.current?.click()} className={secondary}>
           {labels.list.import}
         </button>
         <input
@@ -126,7 +131,7 @@ export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps)
       </div>
       {syncFailed && (
         <p role="alert" className="mt-3 rounded-md border border-danger px-3 py-2 text-sm text-danger">
-          {labels.list.syncFailed}
+          {ready ? labels.list.syncFailed : labels.list.loadFailed}
         </p>
       )}
       {message && (
@@ -162,7 +167,7 @@ export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps)
       </div>
 
       {!ready ? (
-        <p className="mt-6 text-muted">{labels.loading}</p>
+        syncFailed ? null : <p className="mt-6 text-muted">{labels.loading}</p>
       ) : trips.length === 0 ? (
         <p className="mt-6 rounded-md border border-dashed border-rule p-6 text-muted">{labels.empty}</p>
       ) : (
@@ -306,7 +311,9 @@ export function TripLog({ apiKey, lang, labels, modes, signedIn }: TripLogProps)
                       <button
                         type="button"
                         onClick={() => {
-                          if (confirm(labels.list.confirmDelete)) store(trips.filter((t) => t.id !== trip.id));
+                          if (confirm(labels.list.confirmDelete) && store(trips.filter((t) => t.id !== trip.id))) {
+                            if (editing && editing !== "new" && editing.id === trip.id) setEditing(null);
+                          }
                         }}
                         className="rounded px-2 py-1 text-muted hover:bg-street hover:text-danger"
                       >

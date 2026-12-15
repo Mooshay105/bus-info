@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { searchStops } from "@/lib/geocode";
 import { MODES } from "@/lib/map";
 import { fill } from "@/lib/text";
@@ -53,14 +53,23 @@ function StopPicker({ label, value, onChange, name, knownStops, near, lang, labe
   const [results, setResults] = useState<(TripStop & { label: string })[] | null>(null);
   const [state, setState] = useState<"idle" | "searching" | "failed">("idle");
 
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+
   const find = async () => {
     if (!name.trim()) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setResults(null);
     setState("searching");
     try {
-      setResults(await searchStops(name.trim(), lang, near));
+      const matches = await searchStops(name.trim(), lang, near, controller.signal);
+      if (controller.signal.aborted) return;
+      setResults(matches);
       setState("idle");
     } catch {
-      setState("failed");
+      if (!controller.signal.aborted) setState("failed");
     }
   };
 
@@ -79,17 +88,19 @@ function StopPicker({ label, value, onChange, name, knownStops, near, lang, labe
           onChange={(event) => {
             const typed = event.target.value;
             const known = knownStops.find((stop) => stop.name === typed);
-            onChange(known ?? value, typed);
+            request.current?.abort();
+            setState("idle");
+            onChange(known ?? null, typed);
             setResults(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
               find();
             }
           }}
         />
-        <button type="button" onClick={find} disabled={state === "searching"} className="shrink-0 rounded-md border border-rule bg-surface px-4 py-2 hover:border-ink">
+        <button type="button" onClick={find} disabled={!name.trim() || state === "searching"} className="shrink-0 rounded-md border border-rule bg-surface px-4 py-2 hover:border-ink">
           {state === "searching" ? labels.searching : labels.find}
         </button>
       </div>
@@ -103,9 +114,9 @@ function StopPicker({ label, value, onChange, name, knownStops, near, lang, labe
       {results && results.length > 0 && (
         <fieldset className="mt-2 min-w-0 rounded-md border border-rule p-2">
           <legend className="px-1 text-sm text-muted">{labels.pickStop}</legend>
-          {results.map((place) => (
+          {results.map((place, index) => (
             <button
-              key={`${place.lat},${place.lon}`}
+              key={index}
               type="button"
               onClick={() => {
                 onChange({ name: place.name, lat: place.lat, lon: place.lon }, place.name);
@@ -198,7 +209,7 @@ export function TripForm({ trip, knownStops, lang, labels, modes, onSave, onCanc
         </label>
         <label className="block">
           {f.date}
-          <input type="date" name="date" required defaultValue={trip?.date ?? today} className={input} />
+          <input type="date" name="date" min="0001-01-01" max="9999-12-31" required defaultValue={trip?.date ?? today} className={input} />
         </label>
         <label className="block">
           {f.departure}

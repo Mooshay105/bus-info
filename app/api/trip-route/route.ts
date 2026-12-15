@@ -19,7 +19,7 @@ const FOUND_CACHE = "public, max-age=86400, s-maxage=2592000, stale-while-revali
 const MISSING_CACHE = "public, max-age=3600, s-maxage=86400";
 
 function point(value: string | null): LatLon | null {
-  const parts = value?.split(",").map(Number);
+  const parts = value?.split(",").map((part) => part.trim() ? Number(part) : NaN);
   if (parts?.length !== 2 || parts.some((n) => !Number.isFinite(n))) return null;
   const [lat, lon] = parts;
   if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;

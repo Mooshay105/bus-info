@@ -45,6 +45,7 @@ describe("busAge", () => {
 describe("map", () => {
   test("reads a bbox and rejects malformed, inverted or oversized ones", () => {
     expect(parseBox("17.9,59.2,18.2,59.4")).toEqual([17.9, 59.2, 18.2, 59.4]);
+    expect(parseBox(" ,1,2,3")).toBeNull();
     expect(parseBox(null)).toBeNull();
     expect(parseBox("17.9,59.2,18.2")).toBeNull();
     expect(parseBox("18.2,59.2,17.9,59.4")).toBeNull();
@@ -126,5 +127,36 @@ describe("map", () => {
     expect(mapFeedById("au-tfnsw-ferries")?.stableVehicleIds).toBe(true);
     expect(mapFeedById("au-tfnsw-trains")?.stableVehicleIds).toBe(false);
     expect(mapFeedById("nz-at-ferry")?.stableVehicleIds).toBeUndefined();
+  });
+});
+
+describe("routeStyle", () => {
+  test("treats route ids named like object properties as unknown routes", () => {
+    for (const id of ["constructor", "toString", "__proto__"]) {
+      expect(routeStyle(mapFeedById("au-translink"), id)?.colour ?? null).toBeNull();
+    }
+  });
+});
+
+describe("vehiclePositionsFromSiri", () => {
+  test("reads each vehicle, decoding entities and skipping ones without a position", async () => {
+    const { vehiclePositionsFromSiri } = await import("../lib/feeds/siri");
+    const activity = (ref: string, extra: string) =>
+      `<VehicleActivity><RecordedAtTime>2026-12-16T08:00:00Z</RecordedAtTime><OperatorRef>OP</OperatorRef><VehicleRef>${ref}</VehicleRef>${extra}</VehicleActivity>`;
+    const xml = `<Siri>${activity("A&amp;1", "<Latitude>51.5</Latitude><Longitude>-0.1</Longitude><LineRef>N8</LineRef>")}${activity("B2", "<Latitude>0</Latitude><Longitude>0</Longitude>")}</Siri>`;
+    expect(vehiclePositionsFromSiri(xml, "gb-bods")).toEqual([
+      {
+        feedId: "gb-bods",
+        vehicleId: "OP:A&1",
+        label: "A&1",
+        plate: null,
+        lat: 51.5,
+        lon: -0.1,
+        bearing: null,
+        speed: null,
+        routeId: "N8",
+        timestamp: Date.parse("2026-12-16T08:00:00Z") / 1000,
+      },
+    ]);
   });
 });

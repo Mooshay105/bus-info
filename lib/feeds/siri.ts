@@ -3,6 +3,9 @@ import type { VehiclePosition } from "../types";
 /** XML entities that can appear in SIRI text values, and the characters they stand for. */
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
+/** Compiled patterns for each element name tag() has looked for. */
+const TAG_PATTERNS = new Map<string, RegExp>();
+
 /**
  * Reads the text of the first element with a given name.
  * @param xml XML to search.
@@ -10,8 +13,10 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
  * @returns The trimmed text with entities decoded, or null when the element is missing or empty.
  */
 function tag(xml: string, name: string): string | null {
-  const match = xml.match(new RegExp(`<${name}>([^<]*)</${name}>`));
-  const value = match?.[1].replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => ENTITIES[e]).trim();
+  let pattern = TAG_PATTERNS.get(name);
+  if (!pattern) TAG_PATTERNS.set(name, (pattern = new RegExp(`<${name}>([^<]*)</${name}>`)));
+  const raw = xml.match(pattern)?.[1];
+  const value = (raw?.includes("&") ? raw.replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => ENTITIES[e]) : raw)?.trim();
   return value ? value : null;
 }
 

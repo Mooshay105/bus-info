@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getUserId } from "@/lib/auth";
+import { tripAccount } from "@/lib/trip-version";
 import { getDictionary, getLocale, type Dictionary } from "../dictionaries";
 import { TripLog } from "./trip-log";
 
@@ -25,16 +26,18 @@ export default async function TripsPage() {
 
 async function Trips({ lang, dict }: { lang: string; dict: Dictionary }) {
   await connection();
-  const signedIn = Boolean(await getUserId());
+  const userId = await getUserId();
+  const account = userId ? tripAccount(userId) : null;
   return (
     <>
-      <p className="mt-3 max-w-[60ch] text-lg">{signedIn ? dict.trips.introAccount : dict.trips.intro}</p>
+      <p className="mt-3 max-w-[60ch] text-lg">{userId ? dict.trips.introAccount : dict.trips.intro}</p>
       <TripLog
         apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY || undefined}
         lang={lang}
         labels={dict.trips}
         modes={dict.map.modes}
-        signedIn={signedIn}
+        key={account ?? "local"}
+        account={account}
       />
     </>
   );

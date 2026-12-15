@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { distanceKm, greatCircle, mergeTrips, parseTrips, readTrip, tripMinutes, tripStats, weekday, type Trip } from "../lib/trips";
+import { distanceKm, greatCircle, mergeTrips, parseTrips, readTrip, rebaseTrips, tripMinutes, tripStats, weekday, type Trip } from "../lib/trips";
 
 const uppsala = { name: "Uppsala C", lat: 59.8586, lon: 17.6454 };
 const stockholm = { name: "Stockholm C", lat: 59.3301, lon: 18.0586 };
@@ -25,6 +25,10 @@ function trip(overrides: Partial<Trip>): Trip {
 }
 
 describe("trip maths", () => {
+  test("rejects non-finite coordinates", () => {
+    expect(readTrip(trip({ from: { ...uppsala, lat: NaN } }))).toBeNull();
+  });
+
   test("measures great-circle distance", () => {
     expect(distanceKm(uppsala, stockholm)).toBeCloseTo(63.2, 0);
     expect(distanceKm(uppsala, uppsala)).toBe(0);
@@ -40,6 +44,8 @@ describe("trip maths", () => {
     expect(weekday("2026-12-14")).toBe(0);
     expect(weekday("2026-12-12")).toBe(5);
     expect(weekday("2026-12-13")).toBe(6);
+    expect(weekday("0050-01-01")).toBe(5);
+    expect(weekday("2025-02-30")).toBe(6);
   });
 
   test("draws long trips along a continuous great circle", () => {
@@ -122,5 +128,47 @@ describe("reading trips", () => {
     const merged = mergeTrips([a], [b, { ...a, route: "41" }]);
     expect(merged.map((t) => t.id)).toEqual(["b", "a"]);
     expect(merged[1].route).toBe("41");
+  });
+
+  test("combines two devices' edits to the same saved log trip by trip", () => {
+    const x = trip({ id: "x", date: "2026-01-01" });
+    const y = trip({ id: "y", date: "2026-01-02" });
+    const z = trip({ id: "z", date: "2026-01-03" });
+    const base = [z, y, x];
+    const ids = (list: Trip[]) => list.map((t) => `${t.id}:${t.route ?? ""}`);
+
+    const otherEditedX = [z, y, { ...x, route: "8" }];
+    expect(ids(rebaseTrips(base, [z, { ...y, route: "2" }, x], otherEditedX))).toEqual(["z:40", "y:2", "x:8"]);
+
+    expect(ids(rebaseTrips(base, [z, { ...y, route: "2" }, x], [y, x]))).toEqual(["y:2", "x:40"]);
+    expect(ids(rebaseTrips(base, [z, y], [z, y, { ...x, departure: "07:00" }]))).toEqual(["z:40", "y:40", "x:40"]);
+    expect(rebaseTrips(base, [z, y], [z, y, { ...x, departure: "07:00" }])[2].departure).toBe("07:00");
+    expect(ids(rebaseTrips(base, [z, y], [z, y, x]))).toEqual(["z:40", "y:40"]);
+
+    const w = trip({ id: "w", date: "2026-01-04" });
+    expect(ids(rebaseTrips(base, [w, ...base], [{ ...z, route: "5" }, y, x]))).toEqual(["w:40", "z:5", "y:40", "x:40"]);
+    const reordered = Object.fromEntries(Object.entries(x).reverse()) as Trip;
+    expect(ids(rebaseTrips(base, [z, y, reordered], [z, y, { ...x, route: "8" }]))).toEqual(["z:40", "y:40", "x:8"]);
+  });
+
+  test("treats trips from a save whose answer was lost as this device's own", () => {
+    const x = trip({ id: "x", date: "2026-01-01" });
+    const y = trip({ id: "y", date: "2026-01-02" });
+    const added = trip({ id: "new", date: "2026-01-03" });
+    const base = [y, x];
+    const sent = [added, y, x];
+    expect(rebaseTrips(base, base, sent, [sent]).map((t) => t.id)).toEqual(["y", "x"]);
+    const otherTabEditedX = [added, y, { ...x, route: "8" }];
+    const merged = rebaseTrips(base, base, otherTabEditedX, [sent]);
+    expect(merged.map((t) => `${t.id}:${t.route}`)).toEqual(["y:40", "x:8"]);
+  });
+
+  test("keeps a trip added back after a deletion whose answer was lost", () => {
+    const x = trip({ id: "x", date: "2026-01-01" });
+    const y = trip({ id: "y", date: "2026-01-02" });
+    const deleted = [y];
+    const otherTabEditedY = [{ ...y, route: "3" }];
+    const merged = rebaseTrips([y, x], [y, x], otherTabEditedY, [deleted]);
+    expect(merged.map((t) => `${t.id}:${t.route}`)).toEqual(["y:3", "x:40"]);
   });
 });

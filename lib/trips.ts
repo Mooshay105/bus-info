@@ -113,7 +113,9 @@ export function tripMinutes(trip: Pick<Trip, "departure" | "arrival">): number |
  */
 export function weekday(date: string): number {
   const [y, m, d] = date.split("-").map(Number);
-  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  const day = new Date(0);
+  day.setUTCFullYear(y, m - 1, d);
+  return (day.getUTCDay() + 6) % 7;
 }
 
 /** One row of a top list. */
@@ -294,7 +296,7 @@ function readStop(value: unknown): TripStop | null {
   if (!value || typeof value !== "object") return null;
   const { name, lat, lon } = value as Record<string, unknown>;
   if (typeof name !== "string" || !name.trim()) return null;
-  if (typeof lat !== "number" || typeof lon !== "number" || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  if (typeof lat !== "number" || typeof lon !== "number" || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
   return { name: name.trim(), lat, lon };
 }
 
@@ -383,6 +385,50 @@ export function mergeTrips(log: Trip[], incoming: Trip[]): Trip[] {
   const byId = new Map(log.map((trip) => [trip.id, trip]));
   for (const trip of incoming) byId.set(trip.id, trip);
   return sortTrips([...byId.values()]);
+}
+
+/** Trip fields that hold plain values, compared one by one to tell whether a trip changed. */
+const TRIP_FIELDS = ["id", "mode", "date", "departure", "arrival", "route", "operator", "vehicle", "seat", "reason"] as const;
+
+/**
+ * Checks whether two copies of a trip hold the same values, whatever order their fields were set in.
+ * @param a One copy, or undefined when the trip is missing.
+ * @param b The other copy, or undefined when the trip is missing.
+ * @returns True when both are missing or every field matches.
+ */
+export function sameTrip(a: Trip | undefined, b: Trip | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const sameStop = (x: TripStop, y: TripStop) => x.name === y.name && x.lat === y.lat && x.lon === y.lon;
+  return TRIP_FIELDS.every((field) => (a[field] ?? null) === (b[field] ?? null)) && sameStop(a.from, b.from) && sameStop(a.to, b.to);
+}
+
+/**
+ * Combines two edited copies of a log that both started from the same saved version, trip by trip.
+ * A trip changed or deleted on only one side takes that side's version. When both sides changed it, the local copy wins, except that an edit beats a deletion.
+ * A remote trip that matches what this device sent in a save it never heard back about, including being absent from it, counts as this device's own change, so later local edits, deletions and re-adds of it win.
+ * @param base The log both copies started from.
+ * @param local This device's copy.
+ * @param remote The copy saved elsewhere since.
+ * @param sent Logs this device sent that the server may have stored without answering.
+ * @returns The combined log, newest first.
+ */
+export function rebaseTrips(base: Trip[], local: Trip[], remote: Trip[], sent: Trip[][] = []): Trip[] {
+  const before = new Map(base.map((trip) => [trip.id, trip]));
+  const attempts = sent.map((list) => new Map(list.map((trip) => [trip.id, trip])));
+  const mine = new Map(local.map((trip) => [trip.id, trip]));
+  const theirs = new Map(remote.map((trip) => [trip.id, trip]));
+  const result: Trip[] = [];
+  for (const id of new Set([...mine.keys(), ...theirs.keys()])) {
+    const l = mine.get(id);
+    const r = theirs.get(id);
+    const original = attempts.some((attempt) => sameTrip(attempt.get(id), r)) ? r : before.get(id);
+    const localChanged = !sameTrip(l, original);
+    const remoteChanged = !sameTrip(r, original);
+    const pick = localChanged && (l || !remoteChanged) ? l : remoteChanged ? r : (l ?? r);
+    if (pick) result.push(pick);
+  }
+  return sortTrips(result);
 }
 
 /**
