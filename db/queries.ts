@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import type { Db } from "./client";
+import type { Db, Queryable } from "./client";
 import { buses, lastSeen, operators } from "./schema";
 import type { Country, VehiclePosition } from "../lib/types";
 
@@ -30,7 +30,7 @@ export const busColumns = {
  * @param db Database to query.
  * @returns A select query to add where, orderBy and limit to.
  */
-export function selectBuses(db: Db) {
+export function selectBuses(db: Queryable) {
   return db.select(busColumns).from(buses).leftJoin(operators, eq(operators.id, buses.operator_id));
 }
 
@@ -42,7 +42,7 @@ export function selectBuses(db: Db) {
  * @param feedId Realtime feed the operator uses, if any.
  * @returns An insert query that returns the operator id.
  */
-export function upsertOperator(db: Db, name: string, country: Country, feedId: string | null) {
+export function upsertOperator(db: Queryable, name: string, country: Country, feedId: string | null) {
   return db
     .insert(operators)
     .values({ name: name.trim(), country, feed_id: feedId })

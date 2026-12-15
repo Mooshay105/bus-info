@@ -5,6 +5,9 @@ import * as schema from "./schema";
 /** Drizzle database typed with every table in db/schema.ts. */
 export type Db = LibSQLDatabase<typeof schema> & { $client: Client };
 
+/** The database or a transaction on it: anything that can run queries. */
+export type Queryable = Pick<Db, "select" | "insert" | "update" | "delete">;
+
 /**
  * Opens a Drizzle database on libSQL.
  * @param url libSQL URL: a Turso URL or a "file:" path.

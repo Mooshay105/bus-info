@@ -29,8 +29,8 @@ function trip(id: string, date: string) {
   };
 }
 
-function put(body: unknown) {
-  return route.PUT(new Request("http://test/api/trips", { method: "PUT", body: JSON.stringify(body) }));
+function put(body: unknown, version?: string) {
+  return route.PUT(new Request("http://test/api/trips", { method: "PUT", headers: version ? { "If-Match": version } : {}, body: JSON.stringify(body) }));
 }
 
 async function list() {
@@ -59,6 +59,39 @@ describe("trips API", () => {
     expect(await list()).toEqual(["a"]);
     user = "user_a";
     expect(await list()).toEqual(["c", "b"]);
+  });
+
+  test("protects newer edits from stale tabs and account changes", async () => {
+    const version = (await route.GET()).headers.get("etag")!;
+    user = "other";
+    expect((await put({ trips: [trip("x", "2026-03-01")] }, version)).status).toBe(412);
+    user = "user_a";
+    const update = { trips: [trip("c", "2026-12-10"), trip("b", "2026-10-02")] };
+    const saved = await put(update, version);
+    expect(saved.status).toBe(200);
+    expect(saved.headers.get("etag")).toEqual((await route.GET()).headers.get("etag"));
+    expect((await put(update, version)).status).toBe(200);
+    expect((await put({ trips: [] }, version)).status).toBe(412);
+    expect(await list()).toEqual(["c", "b"]);
+  });
+
+  test("never accepts one account's version for another, even when both logs are empty", async () => {
+    user = "empty_a";
+    const version = (await route.GET()).headers.get("etag")!;
+    user = "empty_b";
+    expect((await put({ trips: [] }, version)).status).toBe(412);
+    user = "user_a";
+  });
+
+  test("saves arriving at the same moment never fail with a locked database", async () => {
+    user = "racer";
+    const version = (await route.GET()).headers.get("etag")!;
+    const statuses = await Promise.all(
+      ["r1", "r2", "r3", "r4"].map(async (id) => (await put({ trips: [trip(id, "2026-05-01")] }, version)).status),
+    );
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect(statuses.filter((status) => status === 412)).toHaveLength(3);
+    user = "user_a";
   });
 
   test("rejects malformed logs without changing the saved one", async () => {

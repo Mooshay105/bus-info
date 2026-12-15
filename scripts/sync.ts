@@ -4,7 +4,7 @@ import { createDb } from "../db/client";
 import { selectBuses, upsertLastSeen, upsertOperator } from "../db/queries";
 import { applySchema, buses } from "../db/schema";
 import { parseCsv } from "../lib/csv";
-import { downloadFeed } from "../lib/feeds/download";
+import { downloadFeed, type FeedDownload } from "../lib/feeds/download";
 import { FEEDS, feedById, fleetNumber, guessFleetFromId, vehicleKey, type FeedConfig } from "../lib/feeds/registry";
 import { normalizeKey } from "../lib/normalize";
 import { COUNTRIES, EDITABLE_FIELDS, FIRST_REGISTERED_PATTERN, STATUSES, type Country, type VehiclePosition } from "../lib/types";
@@ -63,6 +63,9 @@ const FIELDS = [
   "status",
   "source",
 ] as const satisfies readonly (keyof Row)[];
+
+/** Most feeds downloaded at the same time; several share one API key and rate limit. */
+const DOWNLOADS_AT_ONCE = 4;
 
 const MATCH_COLUMNS = ["bus_id", "feed_id", "match_fleet", "match_plate", "match_vehicle_id"];
 
@@ -130,8 +133,16 @@ for (const row of rows) if (row.feed_id && row.gtfs_vehicle_id) byVehicle.set(`$
 const positions = new Map<Row, VehiclePosition>();
 
 console.log(`Database: ${rows.length} buses\n\nPulling feeds`);
-for (const feed of selected) {
-  const result = await downloadFeed(feed, 30_000);
+const queue = [...new Set(selected)];
+const downloads = new Map<FeedConfig, Promise<FeedDownload>>();
+const startDownload = (index: number) => {
+  if (index < queue.length) downloads.set(queue[index], downloadFeed(queue[index], 30_000));
+};
+for (let i = 0; i < DOWNLOADS_AT_ONCE; i++) startDownload(i);
+for (const [index, feed] of queue.entries()) {
+  const result = await downloads.get(feed)!;
+  downloads.delete(feed);
+  startDownload(index + DOWNLOADS_AT_ONCE);
   if (!result.ok) {
     console.log(`  ${feed.id}: skipped (${result.reason})`);
     continue;

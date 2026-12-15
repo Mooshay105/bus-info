@@ -29,7 +29,8 @@ export interface RouteStyle {
 export function routeStyle(feed: FeedConfig | undefined, routeId: string | null): RouteStyle | null {
   const key = routeName(feed, routeId);
   if (!key) return null;
-  const known = feed ? ROUTES[feed.routesFrom ?? feed.id]?.[key] : undefined;
+  const table = feed && Object.hasOwn(ROUTES, feed.routesFrom ?? feed.id) ? ROUTES[feed.routesFrom ?? feed.id] : undefined;
+  const known = table && Object.hasOwn(table, key) ? table[key] : undefined;
   if (!known) return { name: key, colour: null, textColour: null, mode: null };
   const [name, colour, text, mode] = known;
   if (!colour) return { name, colour: null, textColour: null, mode };

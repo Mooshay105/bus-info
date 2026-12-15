@@ -277,6 +277,7 @@
       "importSkipped": "Imported {n} trips. Skipped {skipped} that weren't valid.",
       "importFailed": "That file isn't a trip export.",
       "saveFailed": "Couldn't save. This browser blocks storage for this site.",
+      "loadFailed": "Couldn't load your trips. Reload the page to try again.",
       "syncFailed": "Couldn't save to your account. Check your connection; your latest changes may be lost if you leave this page.",
       "route": "Route {route}"
     },

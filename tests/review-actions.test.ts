@@ -97,6 +97,29 @@ describe("review actions", () => {
     expect(deleted).toEqual([["key_c"]]);
   });
 
+  test("approving a proposed bus twice at once creates it only once", async () => {
+    const db = await getDb();
+    const { count, eq } = await import("drizzle-orm");
+    const buses = async () => (await db.select({ n: count() }).from(schema.buses).get())!.n;
+    const before = await buses();
+    const [edit] = await db
+      .insert(schema.edits)
+      .values({ bus_id: null, user_id: "user_4", changes: JSON.stringify({ country: "SE", plate: "ABC123" }) })
+      .returning({ id: schema.edits.id });
+    const approve = form({ id: String(edit.id), decision: "approve" });
+    await Promise.all([actions.reviewEdit(approve), actions.reviewEdit(approve)]);
+    expect(await buses()).toBe(before + 1);
+    expect((await db.select().from(schema.edits).where(eq(schema.edits.id, edit.id)).get())?.status).toBe("approved");
+  });
+
+  test("an approval that fails to apply leaves the edit pending", async () => {
+    const db = await getDb();
+    const { eq } = await import("drizzle-orm");
+    const [edit] = await db.insert(schema.edits).values({ bus_id: busId, user_id: "user_5", changes: "not json" }).returning({ id: schema.edits.id });
+    await expect(actions.reviewEdit(form({ id: String(edit.id), decision: "approve" }))).rejects.toThrow();
+    expect((await db.select().from(schema.edits).where(eq(schema.edits.id, edit.id)).get())?.status).toBe("pending");
+  });
+
   test("admins cannot be banned", async () => {
     await expect(actions.banUser(form({ user_id: "admin_1" }))).rejects.toThrow("Not allowed");
     expect(calls).toEqual([]);

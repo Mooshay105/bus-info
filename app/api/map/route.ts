@@ -14,7 +14,11 @@ export async function GET(req: Request) {
   const found = await vehiclesInBox(box);
   const shown = found.slice(0, MAX_MAP_VEHICLES);
   const byFeed = new Map<string, VehiclePosition[]>();
-  for (const vp of shown) byFeed.set(vp.feedId, [...(byFeed.get(vp.feedId) ?? []), vp]);
+  for (const vp of shown) {
+    const group = byFeed.get(vp.feedId);
+    if (group) group.push(vp);
+    else byFeed.set(vp.feedId, [vp]);
+  }
 
   const vehicles: MapVehicle[] = [];
   await Promise.all(

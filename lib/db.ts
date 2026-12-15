@@ -38,3 +38,25 @@ export async function getDb(): Promise<Db> {
   await ready;
   return database;
 }
+
+/** How many times a write transaction is tried while another one holds the database lock. */
+const BUSY_ATTEMPTS = 8;
+
+/**
+ * Runs a write transaction, trying again with a short growing pause while another writer holds the lock.
+ * libSQL fails a transaction at once with SQLITE_BUSY instead of waiting, so two requests writing at the same moment would otherwise fail.
+ * @param work Queries to run inside the transaction; it may be run more than once, so it must not have side effects outside the database.
+ * @returns What work returns.
+ */
+export async function writeTransaction<T>(work: (tx: Parameters<Parameters<Db["transaction"]>[0]>[0]) => Promise<T>): Promise<T> {
+  const db = await getDb();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await db.transaction(work);
+    } catch (err) {
+      const busy = (err as { code?: string } | null)?.code === "SQLITE_BUSY" || (err as { cause?: { code?: string } } | null)?.cause?.code === "SQLITE_BUSY";
+      if (!busy || attempt >= BUSY_ATTEMPTS) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt + Math.random() * 20));
+    }
+  }
+}

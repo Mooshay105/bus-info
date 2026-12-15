@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { clerkClient } from "@clerk/nextjs/server";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db";
+import { getDb, writeTransaction } from "@/lib/db";
 import { edits, photos } from "@/db/schema";
 import { applyChanges, getBus } from "@/lib/buses";
 import { isAdmin } from "@/lib/admin";
@@ -97,15 +97,14 @@ export async function reviewEdit(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = Number(formData.get("id"));
   const approve = formData.get("decision") === "approve";
-  const db = await getDb();
-  const edit = await db
-    .select({ bus_id: edits.bus_id, changes: edits.changes })
-    .from(edits)
-    .where(and(eq(edits.id, id), eq(edits.status, "pending")))
-    .get();
-  if (!edit) return;
-  if (approve) await applyChanges(edit.bus_id, JSON.parse(edit.changes) as BusChanges);
-  await db.update(edits).set({ status: approve ? "approved" : "rejected" }).where(eq(edits.id, id));
+  await writeTransaction(async (tx) => {
+    const [edit] = await tx
+      .update(edits)
+      .set({ status: approve ? "approved" : "rejected" })
+      .where(and(eq(edits.id, id), eq(edits.status, "pending")))
+      .returning({ bus_id: edits.bus_id, changes: edits.changes });
+    if (edit && approve) await applyChanges(edit.bus_id, JSON.parse(edit.changes) as BusChanges, tx);
+  });
   revalidatePath("/[lang]/admin", "page");
 }
 

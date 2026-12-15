@@ -14,6 +14,11 @@ const addington: GeocodeMatch = {
 };
 
 describe("toStops", () => {
+  test("skips unusable results before limiting the list", () => {
+    const invalid = Array(6).fill({ ...addington, lon: 200 });
+    expect(toStops([...invalid, addington])).toHaveLength(1);
+  });
+
   test("labels a match with its areas, smallest first", () => {
     expect(toStops([addington])).toEqual([
       {
