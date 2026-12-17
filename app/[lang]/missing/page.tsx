@@ -5,13 +5,13 @@ import { SignInButton } from "@clerk/nextjs";
 import { getUserId } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { authEnabled } from "@/lib/features";
-import { DETAIL_FIELDS, incompleteBuses, missingFields, PAGE_SIZE } from "@/lib/missing";
+import { DETAIL_FIELDS, incompleteBuses, missingFields } from "@/lib/missing";
 import { formatPlate } from "@/lib/normalize";
 import { COUNTRIES } from "@/lib/types";
 import { suggestMissing } from "../actions";
 import { DetailInputs, detailLabels } from "../bus-fields";
 import { BusForm } from "../bus-form";
-import { fill, getDictionary, getLocale } from "../dictionaries";
+import { getDictionary, getLocale } from "../dictionaries";
 import { Plate } from "../plate";
 
 export async function generateMetadata() {
@@ -40,10 +40,14 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
   const params = await searchParams;
   const country = COUNTRIES.find((c) => c === params.country);
   const field = DETAIL_FIELDS.find((f) => f === params.field);
-  const page = typeof params.page === "string" && /^[1-9]\d{0,6}$/.test(params.page) ? Number(params.page) : 1;
-  const [rows, userId] = await Promise.all([incompleteBuses(await getDb(), { country, field, page }), getUserId()]);
+  const before = typeof params.before === "string" ? params.before : undefined;
+  const after = typeof params.after === "string" ? params.after : undefined;
+  const [{ rows, previous, next }, userId] = await Promise.all([
+    incompleteBuses(await getDb(), { country, field, before, after }),
+    getUserId(),
+  ]);
   const path = `/${lang}/missing`;
-  const pageLink = (n: number) => `${path}?country=${country ?? ""}&field=${field ?? ""}&page=${n}`;
+  const filtered = `${path}?country=${country ?? ""}&field=${field ?? ""}`;
   const select = "mt-1 block w-full rounded-md border border-rule bg-surface px-3 py-2";
   return (
     <>
@@ -67,7 +71,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
       {!authEnabled() && <p className="mb-4 text-muted">{m.off}</p>}
       {rows.length === 0 && <p>{m.empty}</p>}
       <ul className="divide-y divide-rule border-y border-rule">
-        {rows.slice(0, PAGE_SIZE).map((bus) => {
+        {rows.map((bus) => {
           const fields = missingFields(bus);
           const plate = bus.plate?.trim();
           const query = plate && `${formatPlate(plate, bus.country)} ${bus.country === "SE" ? "buss" : "bus"} ${bus.country}`;
@@ -114,11 +118,11 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
           );
         })}
       </ul>
-      {(page > 1 || rows.length > PAGE_SIZE) && (
+      {(previous || next || (!rows.length && (before || after))) && (
         <nav className="mt-6 flex items-center justify-between text-stop">
-          <span>{page > 1 && <Link href={pageLink(page - 1)}>{m.previous}</Link>}</span>
-          <span className="text-muted">{fill(m.page, { n: page })}</span>
-          <span>{rows.length > PAGE_SIZE && <Link href={pageLink(page + 1)}>{m.next}</Link>}</span>
+          <span>{previous && <Link href={`${filtered}&before=${previous}`}>{m.previous}</Link>}</span>
+          {!rows.length && <Link href={filtered}>{m.first}</Link>}
+          <span>{next && <Link href={`${filtered}&after=${next}`}>{m.next}</Link>}</span>
         </nav>
       )}
     </>

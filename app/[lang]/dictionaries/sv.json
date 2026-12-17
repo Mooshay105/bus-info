@@ -23,7 +23,7 @@
     "required": "Fyll i minst en saknad uppgift. Ladda om sidan om bussens uppgifter har ändrats.",
     "previous": "Föregående",
     "next": "Nästa",
-    "page": "Sida {n}",
+    "first": "Första sidan",
     "off": "Det går inte att redigera just nu."
   },
   "home": {

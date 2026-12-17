@@ -150,27 +150,34 @@ describe("missing bus details", () => {
     await db.insert(schema.edits).values([pending.id, pending.id, null].map((bus_id) => ({
       bus_id, user_id: "user_6", changes: '{"body":"Coach"}',
     })));
-    const rows = await incompleteBuses(db, { country: "NZ", page: 1 });
+    const { rows } = await incompleteBuses(db, { country: "NZ" });
     expect(rows.map((row) => [row.id, row.pending, missingFields(row)])).toEqual([
       [pending.id, true, ["body"]],
       [open.id, false, ["operator_name"]],
       [noPlate.id, false, ["plate"]],
     ]);
-    const bodies = await incompleteBuses(db, { country: "NZ", page: 1, field: "body" });
-    expect(bodies.map((row) => row.id)).toEqual([pending.id]);
+    const bodies = await incompleteBuses(db, { country: "NZ", field: "body" });
+    expect(bodies.rows.map((row) => row.id)).toEqual([pending.id]);
   });
 
-  test("pages without repeating the lookahead row", async () => {
+  test("continues from the last bus even when approval removes a row from the filter", async () => {
     const { incompleteBuses, PAGE_SIZE } = await import("../lib/missing");
     const db = await getDb();
     const inserted = await db.insert(schema.buses).values(
       Array.from({ length: PAGE_SIZE + 2 }, () => ({ country: "AU" as const })),
     ).returning();
-    const first = await incompleteBuses(db, { country: "AU", page: 1 });
-    await db.insert(schema.edits).values({ bus_id: first[0].id, user_id: "user_7", changes: '{"make":"Volvo"}' });
-    const second = await incompleteBuses(db, { country: "AU", page: 2 });
-    expect(first).toHaveLength(PAGE_SIZE + 1);
-    expect([...first.slice(0, PAGE_SIZE), ...second].map((row) => row.id)).toEqual(inserted.map((row) => row.id));
+    const filters = { country: "AU", field: "make" } as const;
+    const first = await incompleteBuses(db, filters);
+    const [edit] = await db.insert(schema.edits).values({
+      bus_id: first.rows[0].id, user_id: "user_7", changes: '{"make":"Volvo"}',
+    }).returning();
+    await actions.reviewEdit(form({ id: String(edit.id), decision: "approve" }));
+    const second = await incompleteBuses(db, { ...filters, after: first.next });
+    expect(first.rows).toHaveLength(PAGE_SIZE);
+    expect([...first.rows, ...second.rows].map((row) => row.id)).toEqual(inserted.map((row) => row.id));
+    const back = await incompleteBuses(db, { ...filters, before: second.previous });
+    expect(back.rows).toEqual(first.rows.slice(1));
+    expect(back.previous).toBeUndefined();
   });
 
   test("only submits missing details and keeps the bus unchanged until approval", async () => {

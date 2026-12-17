@@ -23,7 +23,7 @@
     "required": "Fill in at least one missing detail. If the bus has changed, refresh the page.",
     "previous": "Previous",
     "next": "Next",
-    "page": "Page {n}",
+    "first": "First page",
     "off": "Editing is currently unavailable."
   },
   "home": {

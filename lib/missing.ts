@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
 import { busColumns } from "@/db/queries";
 import { buses, edits, operators } from "@/db/schema";
@@ -54,26 +54,49 @@ export function filledConflicts(edit: { fill_only: boolean; user_id: string; cha
 }
 
 /**
+ * Records the sort keys exactly as they appeared when the page was fetched.
+ * @param bus First or last visible record.
+ * @returns The plate group and bus id for a pagination link.
+ */
+export function busCursor(bus: Pick<Bus, DetailField> & { id: number }): string {
+  return `${Number(missingFields(bus).includes("plate"))}-${bus.id}`;
+}
+
+/**
  * Finds incomplete records, showing buses with plates first.
  * @param db Database to read.
- * @param filters One-based page and optional country and missing detail.
- * @returns A page plus one extra row when a next page exists.
+ * @param filters Optional country, missing detail and cursor in either direction.
+ * @returns Up to one page and the available navigation directions.
  */
-export function incompleteBuses(db: Queryable, filters: { page: number; country?: Country; field?: DetailField }) {
+export async function incompleteBuses(db: Queryable, filters: { after?: string; before?: string; country?: Country; field?: DetailField }) {
   const blank = (field: DetailField) => sql`nullif(trim(${busColumns[field]}, ${' \t\n\r\v\f'}), '') is null`;
+  const cursor = /^([01])-([1-9]\d{0,14})$/.exec(filters.before ?? filters.after ?? "");
+  const backwards = !!cursor && !!filters.before;
+  const plateGroup = blank("plate");
+  const boundary = cursor
+    ? sql`(${plateGroup}, ${buses.id}) ${backwards ? sql`<` : sql`>`} (${Number(cursor[1])}, ${Number(cursor[2])})`
+    : undefined;
   const pending = inArray(
     buses.id,
     db.select({ id: edits.bus_id }).from(edits).where(and(eq(edits.status, "pending"), isNotNull(edits.bus_id))),
   );
-  return db
+  const rows = await db
     .select({ ...busColumns, pending: pending.mapWith(Boolean).as("pending") })
     .from(buses)
     .leftJoin(operators, eq(operators.id, buses.operator_id))
     .where(and(
+      boundary,
       filters.country && eq(buses.country, filters.country),
       filters.field ? blank(filters.field) : or(...DETAIL_FIELDS.map(blank)),
     ))
-    .orderBy(blank("plate"), buses.id)
-    .limit(PAGE_SIZE + 1)
-    .offset((filters.page - 1) * PAGE_SIZE);
+    .orderBy(backwards ? desc(plateGroup) : plateGroup, backwards ? desc(buses.id) : buses.id)
+    .limit(PAGE_SIZE + 1);
+  const more = rows.length > PAGE_SIZE;
+  if (more) rows.pop();
+  if (backwards) rows.reverse();
+  return {
+    rows,
+    previous: (backwards ? more : !!cursor) && rows.length ? busCursor(rows[0]) : undefined,
+    next: (backwards || more) && rows.length ? busCursor(rows[rows.length - 1]) : undefined,
+  };
 }
