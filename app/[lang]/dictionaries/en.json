@@ -7,6 +7,25 @@
     "review": "Review queue",
     "addBus": "Add a bus"
   },
+  "missing": {
+    "nav": "Missing details",
+    "title": "Buses with missing details",
+    "help": "Search by plate and check that the country and operator match. Add only what you can verify. A reviewer checks each suggestion before it goes live.",
+    "all": "All countries",
+    "any": "Any missing field",
+    "field": "Missing field",
+    "filter": "Filter",
+    "missing": "Missing",
+    "search": "Search plate",
+    "edit": "Add details",
+    "pending": "Edit awaiting review",
+    "empty": "No buses match these filters.",
+    "required": "Fill in at least one missing detail. If the bus has changed, refresh the page.",
+    "previous": "Previous",
+    "next": "Next",
+    "first": "First page",
+    "off": "Editing is currently unavailable."
+  },
   "home": {
     "title": "Which bus is that?",
     "signLabel": "Plate, fleet number or vehicle ID",
@@ -140,6 +159,7 @@
     "off": "Adding buses is turned off on this site."
   },
   "admin": {
+    "conflict": "Already filled. Reject this suggestion and check the current record.",
     "title": "Review queue",
     "database": "Database: {host}",
     "edits": "Edits",

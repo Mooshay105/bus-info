@@ -130,3 +130,105 @@ describe("review actions", () => {
     expect(calls).toEqual(["unban user_2", "metadata user_2 cleared"]);
   });
 });
+
+describe("missing bus details", () => {
+  test("lists incomplete buses by country and field, showing plates first and flagging pending edits once", async () => {
+    const { incompleteBuses, missingFields } = await import("../lib/missing");
+    const db = await getDb();
+    const [operator] = await db.insert(schema.operators).values({ name: "Example", country: "NZ" }).returning();
+    const complete = {
+      country: "NZ" as const, plate: "ABC123", operator_id: operator.id, fleet_number: "456",
+      make: "Volvo", model: "B7R", body: "Example", year_built: 2012, first_registered: "2012-08",
+      fuel: "Diesel", colour: "Blue",
+    };
+    const [, noPlate, pending, open] = await db.insert(schema.buses).values([
+      complete,
+      { ...complete, plate: null },
+      { ...complete, plate: "DEF123", body: " \t\n " },
+      { ...complete, plate: "GHI123", operator_id: null },
+    ]).returning();
+    await db.insert(schema.edits).values([pending.id, pending.id, null].map((bus_id) => ({
+      bus_id, user_id: "user_6", changes: '{"body":"Coach"}',
+    })));
+    const { rows } = await incompleteBuses(db, { country: "NZ" });
+    expect(rows.map((row) => [row.id, row.pending, missingFields(row)])).toEqual([
+      [pending.id, true, ["body"]],
+      [open.id, false, ["operator_name"]],
+      [noPlate.id, false, ["plate"]],
+    ]);
+    const bodies = await incompleteBuses(db, { country: "NZ", field: "body" });
+    expect(bodies.rows.map((row) => row.id)).toEqual([pending.id]);
+  });
+
+  test("continues from the last bus even when approval removes a row from the filter", async () => {
+    const { incompleteBuses, PAGE_SIZE } = await import("../lib/missing");
+    const db = await getDb();
+    const inserted = await db.insert(schema.buses).values(
+      Array.from({ length: PAGE_SIZE + 2 }, () => ({ country: "AU" as const })),
+    ).returning();
+    const filters = { country: "AU", field: "make" } as const;
+    const first = await incompleteBuses(db, filters);
+    const [edit] = await db.insert(schema.edits).values({
+      bus_id: first.rows[0].id, user_id: "user_7", changes: '{"make":"Volvo"}',
+    }).returning();
+    await actions.reviewEdit(form({ id: String(edit.id), decision: "approve" }));
+    const second = await incompleteBuses(db, { ...filters, after: first.next });
+    expect(first.rows).toHaveLength(PAGE_SIZE);
+    expect([...first.rows, ...second.rows].map((row) => row.id)).toEqual(inserted.map((row) => row.id));
+    const back = await incompleteBuses(db, { ...filters, before: second.previous });
+    expect(back.rows).toEqual(first.rows.slice(1));
+    expect(back.previous).toBeUndefined();
+  });
+
+  test("only submits missing details and keeps the bus unchanged until approval", async () => {
+    const { eq } = await import("drizzle-orm");
+    const db = await getDb();
+    const [bus] = await db.insert(schema.buses).values({ country: "GB", plate: "AB12 CDE" }).returning();
+    const submit = (data: Record<string, string>) => actions.suggestMissing(bus.id, { ok: false }, form(data));
+    expect((await submit({ plate: "", make: "  ", year_built: "abc" })).ok).toBe(false);
+    expect((await submit({ plate: "stale", make: "  Volvo ", model: "", country: "NZ" })).ok).toBe(true);
+    const edits = await db.select().from(schema.edits).where(eq(schema.edits.bus_id, bus.id));
+    expect(edits).toHaveLength(1);
+    expect(edits[0].status).toBe("pending");
+    expect(JSON.parse(edits[0].changes)).toEqual({ make: "Volvo" });
+    const read = () => db.select().from(schema.buses).where(eq(schema.buses.id, bus.id)).get();
+    expect((await read())?.make).toBeNull();
+    await actions.reviewEdit(form({ id: String(edits[0].id), decision: "approve" }));
+    expect((await read())?.make).toBe("Volvo");
+    expect((await submit({ make: "Other" })).ok).toBe(false);
+  });
+
+  test("a competing approval cannot overwrite a filled detail, but ordinary corrections still can", async () => {
+    const { eq } = await import("drizzle-orm");
+    const db = await getDb();
+    const [bus] = await db.insert(schema.buses).values({ country: "GB", plate: "AB23 XYZ" }).returning();
+    const approve = (id: number) => actions.reviewEdit(form({ id: String(id), decision: "approve" }));
+    const list = () => db.select().from(schema.edits).where(eq(schema.edits.bus_id, bus.id)).orderBy(schema.edits.id);
+    const read = () => db.select().from(schema.buses).where(eq(schema.buses.id, bus.id)).get();
+    await actions.suggestMissing(bus.id, { ok: false }, form({ make: "Volvo" }));
+    await actions.suggestMissing(bus.id, { ok: false }, form({ make: "Scania" }));
+    const [first, second] = await list();
+    await approve(first.id);
+    await approve(second.id);
+    expect((await read())?.make).toBe("Volvo");
+    expect((await list())[1].status).toBe("pending");
+    await actions.suggestEdit(bus.id, { ok: false }, form({ make: "Scania" }));
+    await approve((await list())[2].id);
+    expect((await read())?.make).toBe("Scania");
+  });
+
+  test("imported suggestions can replace the GB feed label but cannot replace a confirmed operator", async () => {
+    const { eq } = await import("drizzle-orm");
+    const { selectBuses } = await import("../db/queries");
+    const db = await getDb();
+    const [feed] = await db.insert(schema.operators).values({ country: "GB", name: "Bus Open Data Service (England)" }).returning();
+    const [bus] = await db.insert(schema.buses).values({ country: "GB", operator_id: feed.id }).returning();
+    for (const operator_name of ["First operator", "Second operator"]) {
+      const [edit] = await db.insert(schema.edits).values({
+        bus_id: bus.id, user_id: "agent:sonnet-5-5", changes: JSON.stringify({ operator_name }),
+      }).returning();
+      await actions.reviewEdit(form({ id: String(edit.id), decision: "approve" }));
+      expect((await selectBuses(db).where(eq(schema.buses.id, bus.id)).get())?.operator_name).toBe("First operator");
+    }
+  });
+});
