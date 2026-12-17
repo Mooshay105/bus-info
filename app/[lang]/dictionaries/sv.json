@@ -7,6 +7,25 @@
     "review": "Granskningskö",
     "addBus": "Lägg till buss"
   },
+  "missing": {
+    "nav": "Saknade uppgifter",
+    "title": "Bussar med saknade uppgifter",
+    "help": "Sök på registreringsnumret och kontrollera att land och operatör stämmer. Lägg bara till uppgifter du kan bekräfta. Alla förslag granskas innan de publiceras.",
+    "all": "Alla länder",
+    "any": "Alla saknade uppgifter",
+    "field": "Saknad uppgift",
+    "filter": "Filtrera",
+    "missing": "Saknas",
+    "search": "Sök på regnummer",
+    "edit": "Lägg till uppgifter",
+    "pending": "Ändring väntar på granskning",
+    "empty": "Inga bussar matchar filtren.",
+    "required": "Fyll i minst en saknad uppgift. Ladda om sidan om bussens uppgifter har ändrats.",
+    "previous": "Föregående",
+    "next": "Nästa",
+    "page": "Sida {n}",
+    "off": "Det går inte att redigera just nu."
+  },
   "home": {
     "title": "Vilken buss är det där?",
     "signLabel": "Regnummer, vagnnummer eller fordons-ID",

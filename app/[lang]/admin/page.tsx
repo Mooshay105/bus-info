@@ -3,13 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { forbidden } from "next/navigation";
 import { connection } from "next/server";
+import { Plate } from "../plate";
 import { getUserId } from "@/lib/auth";
 import { getDictionary, getLocale, type Dictionary, type Locale } from "../dictionaries";
 import { reviewEdit, reviewPhoto } from "../actions";
 import { isAdmin } from "@/lib/admin";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, like } from "drizzle-orm";
 import { databaseHost, getDb } from "@/lib/db";
-import { edits as editTable, photos as photoTable } from "@/db/schema";
+import { buses, edits as editTable, photos as photoTable } from "@/db/schema";
 
 export default async function AdminPage() {
   const lang = await getLocale();
@@ -51,7 +52,7 @@ function Decide({
       <button name="decision" value="reject" className="rounded-md border border-ink px-3 py-1.5">
         {dict.admin.reject}
       </button>
-      {!isAdmin(userId) && (
+      {!userId.startsWith("agent:") && !isAdmin(userId) && (
         <Link href={`/${lang}/admin/ban/${encodeURIComponent(userId)}`} className="px-2 text-sm text-danger underline">
           {dict.admin.ban}
         </Link>
@@ -73,14 +74,17 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
       .select({
         id: editTable.id,
         bus_id: editTable.bus_id,
+        plate: buses.plate,
+        country: buses.country,
         author: editTable.author,
         user_id: editTable.user_id,
         changes: editTable.changes,
         created_at: editTable.created_at,
       })
       .from(editTable)
+      .leftJoin(buses, eq(buses.id, editTable.bus_id))
       .where(eq(editTable.status, "pending"))
-      .orderBy(asc(editTable.id))
+      .orderBy(like(editTable.user_id, "agent:%"), asc(editTable.id))
       .limit(100),
     db
       .select({ id: photoTable.id, bus_id: photoTable.bus_id, url: photoTable.url, author: photoTable.author, user_id: photoTable.user_id })
@@ -116,7 +120,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
                         dict.admin.newBus
                       ) : (
                         <Link href={`/${lang}/bus/${edit.bus_id}`} className="text-stop underline">
-                          #{edit.bus_id}
+                          {edit.plate && edit.country && <Plate plate={edit.plate} country={edit.country} small />} #{edit.bus_id}
                         </Link>
                       )}
                       <span className="font-normal text-muted"> {edit.author ?? ""} {edit.created_at}</span>

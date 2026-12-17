@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb, writeTransaction } from "@/lib/db";
 import { edits, photos } from "@/db/schema";
 import { applyChanges, getBus } from "@/lib/buses";
+import { missingChanges } from "@/lib/missing";
 import { isAdmin } from "@/lib/admin";
 import { getAuthorName, getUserId } from "@/lib/auth";
 import { notifyAdmin, siteUrl } from "@/lib/notify";
@@ -39,20 +40,29 @@ function readChanges(formData: FormData): BusChanges {
 }
 
 export async function suggestEdit(busId: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  return submitEdit(busId, formData, false);
+}
+
+export async function suggestMissing(busId: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  return submitEdit(busId, formData, true);
+}
+
+async function submitEdit(busId: number, formData: FormData, onlyMissing: boolean): Promise<FormState> {
   const userId = await getUserId();
   if (!userId) return { ok: false, error: "auth" };
   const bus = await getBus(busId);
   if (!bus) return { ok: false, error: "missing" };
-  const changes = readChanges(formData);
+  const values = readChanges(formData);
+  const changes = onlyMissing ? missingChanges(bus, values) : values;
   const diff: BusChanges = {};
   for (const [field, value] of Object.entries(changes) as [keyof BusChanges, string][]) {
     const current = bus[field as keyof typeof bus];
     if ((current == null ? "" : String(current)) !== value) diff[field] = value;
   }
-  if (bus.fleet_guessed && bus.fleet_number && formData.get("confirm_fleet") === "on" && !diff.fleet_number) {
+  if (!onlyMissing && bus.fleet_guessed && bus.fleet_number && formData.get("confirm_fleet") === "on" && !diff.fleet_number) {
     diff.fleet_number = changes.fleet_number || bus.fleet_number;
   }
-  if (Object.keys(diff).length === 0) return { ok: true };
+  if (Object.keys(diff).length === 0) return onlyMissing ? { ok: false, error: "required" } : { ok: true };
   const author = await getAuthorName();
   await (await getDb()).insert(edits).values({ bus_id: busId, user_id: userId, author, changes: JSON.stringify(diff) });
   const name = bus.fleet_number ?? bus.plate ?? bus.gtfs_vehicle_id ?? "";
@@ -105,6 +115,7 @@ export async function reviewEdit(formData: FormData): Promise<void> {
       .returning({ bus_id: edits.bus_id, changes: edits.changes });
     if (edit && approve) await applyChanges(edit.bus_id, JSON.parse(edit.changes) as BusChanges, tx);
   });
+  revalidatePath("/[lang]/missing", "page");
   revalidatePath("/[lang]/admin", "page");
 }
 

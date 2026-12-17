@@ -1,4 +1,5 @@
 import type { Dictionary } from "./dictionaries";
+import { DETAIL_FIELDS, type DetailField } from "@/lib/missing";
 import { COUNTRIES, FIRST_REGISTERED_PATTERN, type Bus } from "@/lib/types";
 
 /** Props for the shared set of bus form inputs. */
@@ -11,19 +12,6 @@ interface BusFieldsProps {
 
 export function BusFields({ dict, bus = {} }: BusFieldsProps) {
   const b = dict.bus;
-  const text: [keyof Bus, string, string?][] = [
-    ["plate", b.plate],
-    ["fleet_number", b.fleetNumber],
-    ["operator_name", b.operator],
-    ["make", b.make],
-    ["model", b.model],
-    ["body", b.body],
-    ["year_built", b.yearBuilt, "\\d{4}"],
-    ["first_registered", b.firstRegistered, FIRST_REGISTERED_PATTERN],
-    ["fuel", b.fuel],
-    ["colour", b.colour],
-    ["gtfs_vehicle_id", b.vehicleId],
-  ];
   const input = "mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2";
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -53,19 +41,44 @@ export function BusFields({ dict, bus = {} }: BusFieldsProps) {
           {b.confirmFleet}
         </label>
       ) : null}
-      {text.map(([name, label, pattern]) => (
+      <DetailInputs dict={dict} bus={bus} fields={[...DETAIL_FIELDS, "gtfs_vehicle_id"]} />
+    </div>
+  );
+}
+
+export function detailLabels(b: Dictionary["bus"]) {
+  return {
+    plate: b.plate,
+    fleet_number: b.fleetNumber,
+    operator_name: b.operator,
+    make: b.make,
+    model: b.model,
+    body: b.body,
+    year_built: b.yearBuilt,
+    first_registered: b.firstRegistered,
+    fuel: b.fuel,
+    colour: b.colour,
+    gtfs_vehicle_id: b.vehicleId,
+  };
+}
+
+export function DetailInputs({ dict, bus = {}, fields }: BusFieldsProps & { fields: (DetailField | "gtfs_vehicle_id")[] }) {
+  const labels = detailLabels(dict.bus);
+  return (
+    <>
+      {fields.map((name) => (
         <label key={name} className="block">
-          {label}
+          {labels[name]}
           <input
             name={name}
             defaultValue={bus[name] == null ? "" : String(bus[name])}
-            pattern={pattern}
+            pattern={name === "year_built" ? "\\d{4}" : name === "first_registered" ? FIRST_REGISTERED_PATTERN : undefined}
             placeholder={name === "first_registered" ? "2019-03" : undefined}
             maxLength={120}
-            className={input}
+            className="mt-1 w-full rounded-md border border-rule bg-surface px-3 py-2"
           />
         </label>
       ))}
-    </div>
+    </>
   );
 }
