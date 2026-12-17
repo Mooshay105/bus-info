@@ -144,7 +144,7 @@ describe("missing bus details", () => {
     const [, noPlate, pending, open] = await db.insert(schema.buses).values([
       complete,
       { ...complete, plate: null },
-      { ...complete, plate: "DEF123", body: "   " },
+      { ...complete, plate: "DEF123", body: " \t\n " },
       { ...complete, plate: "GHI123", operator_id: null },
     ]).returning();
     await db.insert(schema.edits).values([pending.id, pending.id, null].map((bus_id) => ({
@@ -152,8 +152,8 @@ describe("missing bus details", () => {
     })));
     const rows = await incompleteBuses(db, { country: "NZ", page: 1 });
     expect(rows.map((row) => [row.id, row.pending, missingFields(row)])).toEqual([
-      [open.id, false, ["operator_name"]],
       [pending.id, true, ["body"]],
+      [open.id, false, ["operator_name"]],
       [noPlate.id, false, ["plate"]],
     ]);
     const bodies = await incompleteBuses(db, { country: "NZ", page: 1, field: "body" });
@@ -167,6 +167,7 @@ describe("missing bus details", () => {
       Array.from({ length: PAGE_SIZE + 2 }, () => ({ country: "AU" as const })),
     ).returning();
     const first = await incompleteBuses(db, { country: "AU", page: 1 });
+    await db.insert(schema.edits).values({ bus_id: first[0].id, user_id: "user_7", changes: '{"make":"Volvo"}' });
     const second = await incompleteBuses(db, { country: "AU", page: 2 });
     expect(first).toHaveLength(PAGE_SIZE + 1);
     expect([...first.slice(0, PAGE_SIZE), ...second].map((row) => row.id)).toEqual(inserted.map((row) => row.id));
@@ -188,5 +189,39 @@ describe("missing bus details", () => {
     await actions.reviewEdit(form({ id: String(edits[0].id), decision: "approve" }));
     expect((await read())?.make).toBe("Volvo");
     expect((await submit({ make: "Other" })).ok).toBe(false);
+  });
+
+  test("a competing approval cannot overwrite a filled detail, but ordinary corrections still can", async () => {
+    const { eq } = await import("drizzle-orm");
+    const db = await getDb();
+    const [bus] = await db.insert(schema.buses).values({ country: "GB", plate: "AB23 XYZ" }).returning();
+    const approve = (id: number) => actions.reviewEdit(form({ id: String(id), decision: "approve" }));
+    const list = () => db.select().from(schema.edits).where(eq(schema.edits.bus_id, bus.id)).orderBy(schema.edits.id);
+    const read = () => db.select().from(schema.buses).where(eq(schema.buses.id, bus.id)).get();
+    await actions.suggestMissing(bus.id, { ok: false }, form({ make: "Volvo" }));
+    await actions.suggestMissing(bus.id, { ok: false }, form({ make: "Scania" }));
+    const [first, second] = await list();
+    await approve(first.id);
+    await approve(second.id);
+    expect((await read())?.make).toBe("Volvo");
+    expect((await list())[1].status).toBe("pending");
+    await actions.suggestEdit(bus.id, { ok: false }, form({ make: "Scania" }));
+    await approve((await list())[2].id);
+    expect((await read())?.make).toBe("Scania");
+  });
+
+  test("imported suggestions can replace the GB feed label but cannot replace a confirmed operator", async () => {
+    const { eq } = await import("drizzle-orm");
+    const { selectBuses } = await import("../db/queries");
+    const db = await getDb();
+    const [feed] = await db.insert(schema.operators).values({ country: "GB", name: "Bus Open Data Service (England)" }).returning();
+    const [bus] = await db.insert(schema.buses).values({ country: "GB", operator_id: feed.id }).returning();
+    for (const operator_name of ["First operator", "Second operator"]) {
+      const [edit] = await db.insert(schema.edits).values({
+        bus_id: bus.id, user_id: "agent:sonnet-5-5", changes: JSON.stringify({ operator_name }),
+      }).returning();
+      await actions.reviewEdit(form({ id: String(edit.id), decision: "approve" }));
+      expect((await selectBuses(db).where(eq(schema.buses.id, bus.id)).get())?.operator_name).toBe("First operator");
+    }
   });
 });

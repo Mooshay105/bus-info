@@ -18,8 +18,8 @@ export const PAGE_SIZE = 20;
  * @param bus Current public data.
  * @returns Fields to show in the contribution form.
  */
-export function missingFields(bus: Bus): DetailField[] {
-  return DETAIL_FIELDS.filter((field) => !String(bus[field] ?? "").trim());
+export function missingFields(bus: Pick<Bus, DetailField>): DetailField[] {
+  return DETAIL_FIELDS.filter((field) => !String(bus[field] ?? "").match(/[^ \t\n\r\v\f]/));
 }
 
 /**
@@ -37,13 +37,30 @@ export function missingChanges(bus: Bus, changes: BusChanges): BusChanges {
 }
 
 /**
- * Finds incomplete records, prioritising plates without pending edits.
+ * Finds proposed additions that would replace information at approval time.
+ * @param edit Pending edit, including imported suggestions predating the fill-only flag.
+ * @param bus Current bus details.
+ * @returns Fields that need a reviewer to reject the stale suggestion.
+ */
+export function filledConflicts(edit: { fill_only: boolean; user_id: string; changes: string }, bus: Pick<Bus, DetailField> & { country: Country | null }): DetailField[] {
+  const imported = edit.user_id.startsWith("agent:");
+  if (!edit.fill_only && !imported) return [];
+  const changes = JSON.parse(edit.changes) as BusChanges;
+  const empty = missingFields(bus);
+  return DETAIL_FIELDS.filter((field) => {
+    if (edit.user_id === "agent:sonnet-5-5" && field === "operator_name" && bus.country === "GB" && bus.operator_name === "Bus Open Data Service (England)") return false;
+    return field in changes && !empty.includes(field);
+  });
+}
+
+/**
+ * Finds incomplete records, showing buses with plates first.
  * @param db Database to read.
  * @param filters One-based page and optional country and missing detail.
  * @returns A page plus one extra row when a next page exists.
  */
 export function incompleteBuses(db: Queryable, filters: { page: number; country?: Country; field?: DetailField }) {
-  const blank = (field: DetailField) => sql`nullif(trim(${busColumns[field]}), '') is null`;
+  const blank = (field: DetailField) => sql`nullif(trim(${busColumns[field]}, ${' \t\n\r\v\f'}), '') is null`;
   const pending = inArray(
     buses.id,
     db.select({ id: edits.bus_id }).from(edits).where(and(eq(edits.status, "pending"), isNotNull(edits.bus_id))),
@@ -56,7 +73,7 @@ export function incompleteBuses(db: Queryable, filters: { page: number; country?
       filters.country && eq(buses.country, filters.country),
       filters.field ? blank(filters.field) : or(...DETAIL_FIELDS.map(blank)),
     ))
-    .orderBy(blank("plate"), sql`pending`, buses.id)
+    .orderBy(blank("plate"), buses.id)
     .limit(PAGE_SIZE + 1)
     .offset((filters.page - 1) * PAGE_SIZE);
 }

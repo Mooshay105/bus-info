@@ -159,6 +159,7 @@
     "off": "Det går inte att lägga till bussar på den här webbplatsen."
   },
   "admin": {
+    "conflict": "Redan ifyllt. Avvisa förslaget och kontrollera de aktuella uppgifterna.",
     "title": "Granskningskö",
     "database": "Databas: {host}",
     "edits": "Ändringar",

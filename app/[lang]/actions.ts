@@ -6,9 +6,10 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb, writeTransaction } from "@/lib/db";
-import { edits, photos } from "@/db/schema";
+import { selectBuses } from "@/db/queries";
+import { buses, edits, photos } from "@/db/schema";
 import { applyChanges, getBus } from "@/lib/buses";
-import { missingChanges } from "@/lib/missing";
+import { filledConflicts, missingChanges } from "@/lib/missing";
 import { isAdmin } from "@/lib/admin";
 import { getAuthorName, getUserId } from "@/lib/auth";
 import { notifyAdmin, siteUrl } from "@/lib/notify";
@@ -64,7 +65,7 @@ async function submitEdit(busId: number, formData: FormData, onlyMissing: boolea
   }
   if (Object.keys(diff).length === 0) return onlyMissing ? { ok: false, error: "required" } : { ok: true };
   const author = await getAuthorName();
-  await (await getDb()).insert(edits).values({ bus_id: busId, user_id: userId, author, changes: JSON.stringify(diff) });
+  await (await getDb()).insert(edits).values({ bus_id: busId, user_id: userId, author, fill_only: onlyMissing, changes: JSON.stringify(diff) });
   const name = bus.fleet_number ?? bus.plate ?? bus.gtfs_vehicle_id ?? "";
   after(() =>
     notifyAdmin({
@@ -112,8 +113,16 @@ export async function reviewEdit(formData: FormData): Promise<void> {
       .update(edits)
       .set({ status: approve ? "approved" : "rejected" })
       .where(and(eq(edits.id, id), eq(edits.status, "pending")))
-      .returning({ bus_id: edits.bus_id, changes: edits.changes });
-    if (edit && approve) await applyChanges(edit.bus_id, JSON.parse(edit.changes) as BusChanges, tx);
+      .returning();
+    if (!edit || !approve) return;
+    if (edit.bus_id != null && (edit.fill_only || edit.user_id.startsWith("agent:"))) {
+      const bus = await selectBuses(tx).where(eq(buses.id, edit.bus_id)).get();
+      if (!bus || filledConflicts(edit, bus).length) {
+        await tx.update(edits).set({ status: "pending" }).where(eq(edits.id, id));
+        return;
+      }
+    }
+    await applyChanges(edit.bus_id, JSON.parse(edit.changes) as BusChanges, tx);
   });
   revalidatePath("/[lang]/missing", "page");
   revalidatePath("/[lang]/admin", "page");

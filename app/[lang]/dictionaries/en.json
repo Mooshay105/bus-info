@@ -159,6 +159,7 @@
     "off": "Adding buses is turned off on this site."
   },
   "admin": {
+    "conflict": "Already filled. Reject this suggestion and check the current record.",
     "title": "Review queue",
     "database": "Database: {host}",
     "edits": "Edits",

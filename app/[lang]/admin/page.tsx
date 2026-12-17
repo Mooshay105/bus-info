@@ -10,7 +10,9 @@ import { reviewEdit, reviewPhoto } from "../actions";
 import { isAdmin } from "@/lib/admin";
 import { asc, eq, like } from "drizzle-orm";
 import { databaseHost, getDb } from "@/lib/db";
-import { buses, edits as editTable, photos as photoTable } from "@/db/schema";
+import { filledConflicts } from "@/lib/missing";
+import { busColumns } from "@/db/queries";
+import { buses, edits as editTable, operators, photos as photoTable } from "@/db/schema";
 
 export default async function AdminPage() {
   const lang = await getLocale();
@@ -35,18 +37,20 @@ function Decide({
   userId,
   lang,
   action,
+  blocked = false,
   dict,
 }: {
   id: number;
   userId: string;
   lang: Locale;
+  blocked?: boolean;
   action: (formData: FormData) => Promise<void>;
   dict: Dictionary;
 }) {
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      <button name="decision" value="approve" className="rounded-md bg-ink px-3 py-1.5 text-street">
+      <button disabled={blocked} name="decision" value="approve" className="rounded-md bg-ink px-3 py-1.5 text-street disabled:opacity-40">
         {dict.admin.approve}
       </button>
       <button name="decision" value="reject" className="rounded-md border border-ink px-3 py-1.5">
@@ -69,13 +73,13 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   if (!isAdmin(userId)) forbidden();
 
   const db = await getDb();
-  const [edits, photos] = await Promise.all([
+  const [pending, photos] = await Promise.all([
     db
       .select({
         id: editTable.id,
         bus_id: editTable.bus_id,
-        plate: buses.plate,
-        country: buses.country,
+        bus: busColumns,
+        fill_only: editTable.fill_only,
         author: editTable.author,
         user_id: editTable.user_id,
         changes: editTable.changes,
@@ -83,6 +87,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
       })
       .from(editTable)
       .leftJoin(buses, eq(buses.id, editTable.bus_id))
+      .leftJoin(operators, eq(operators.id, buses.operator_id))
       .where(eq(editTable.status, "pending"))
       .orderBy(like(editTable.user_id, "agent:%"), asc(editTable.id))
       .limit(100),
@@ -94,6 +99,10 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
       .limit(100),
   ]);
 
+  const edits = pending.map((edit) => ({
+    ...edit,
+    conflicts: edit.bus_id != null && edit.bus ? filledConflicts(edit, edit.bus) : [],
+  }));
   const database = <p className="mt-2 break-all text-sm text-muted">{dict.admin.database.replace("{host}", databaseHost())}</p>;
   if (edits.length === 0 && photos.length === 0) {
     return (
@@ -120,11 +129,14 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
                         dict.admin.newBus
                       ) : (
                         <Link href={`/${lang}/bus/${edit.bus_id}`} className="text-stop underline">
-                          {edit.plate && edit.country && <Plate plate={edit.plate} country={edit.country} small />} #{edit.bus_id}
+                          {edit.bus?.plate && edit.bus.country && <Plate plate={edit.bus.plate} country={edit.bus.country} small />} #{edit.bus_id}
                         </Link>
                       )}
                       <span className="font-normal text-muted"> {edit.author ?? ""} {edit.created_at}</span>
                     </p>
+                    {edit.conflicts.length > 0 && (
+                      <p className="mt-2 text-danger">{dict.admin.conflict} {edit.conflicts.join(", ")}</p>
+                    )}
                     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
                       {Object.entries(JSON.parse(edit.changes) as Record<string, string>).map(([field, value]) => (
                         <div key={field} className="contents">
@@ -134,7 +146,7 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
                       ))}
                     </dl>
                   </div>
-                  <Decide id={Number(edit.id)} userId={edit.user_id} lang={lang} action={reviewEdit} dict={dict} />
+                  <Decide blocked={edit.conflicts.length > 0} id={Number(edit.id)} userId={edit.user_id} lang={lang} action={reviewEdit} dict={dict} />
                 </li>
               ))}
             </ul>

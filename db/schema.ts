@@ -121,6 +121,8 @@ export const edits = sqliteTable(
     author: text(),
     /** JSON object of BusChanges. */
     changes: text().notNull(),
+    /** Whether approval may only fill fields that are still empty. */
+    fill_only: integer({ mode: "boolean" }).notNull().default(false),
     /** "pending", "approved" or "rejected". */
     status: text().notNull().default("pending"),
     /** When the edit was suggested. */
@@ -225,6 +227,7 @@ CREATE TABLE IF NOT EXISTS edits (
   user_id TEXT NOT NULL,
   author TEXT,
   changes TEXT NOT NULL,
+  fill_only INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'pending',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -251,7 +254,10 @@ CREATE TABLE IF NOT EXISTS trips (
 `;
 
 /** Column additions for databases created before the column existed. Each runs once and is skipped if already applied. */
-export const MIGRATIONS = ["ALTER TABLE buses ADD COLUMN fleet_guessed INTEGER NOT NULL DEFAULT 0"];
+export const MIGRATIONS = [
+  "ALTER TABLE buses ADD COLUMN fleet_guessed INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE edits ADD COLUMN fill_only INTEGER NOT NULL DEFAULT 0",
+];
 
 /**
  * Creates missing tables and indexes, then adds any missing columns.
