@@ -200,7 +200,10 @@
     "rejectSelected": "Reject selected",
     "banSelected": "Ban contributors",
     "bulkNote": "Edits that conflict with filled details stay in the queue when approved.",
-    "bulkBanTitle": "Ban {n} users?",
+    "bulkBanTitle": {
+      "one": "Ban 1 user?",
+      "other": "Ban {n} users?"
+    },
     "bulkBanBody": "They are signed out and can't sign in again. Their {edits} pending edits and {photos} pending photos are rejected, and the photos are deleted.",
     "bulkBanConfirm": "Ban them and reject their submissions",
     "bulkBanNone": "None of the selected submissions came from users who can be banned.",

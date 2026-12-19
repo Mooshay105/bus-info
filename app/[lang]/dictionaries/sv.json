@@ -200,7 +200,10 @@
     "rejectSelected": "Avvisa markerade",
     "banSelected": "Stäng av bidragsgivarna",
     "bulkNote": "Ändringar som krockar med ifyllda uppgifter stannar i kön när de godkänns.",
-    "bulkBanTitle": "Stäng av {n} användare?",
+    "bulkBanTitle": {
+      "one": "Stäng av 1 användare?",
+      "other": "Stäng av {n} användare?"
+    },
     "bulkBanBody": "De loggas ut och kan inte logga in igen. Deras {edits} väntande ändringar och {photos} väntande bilder avvisas, och bilderna raderas.",
     "bulkBanConfirm": "Stäng av dem och avvisa deras bidrag",
     "bulkBanNone": "Inget av de markerade bidragen kommer från användare som kan stängas av.",

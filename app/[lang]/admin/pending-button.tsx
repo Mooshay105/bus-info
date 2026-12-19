@@ -10,8 +10,9 @@ type PendingButtonProps = ComponentProps<"button"> & {
 };
 
 export function PendingButton({ pendingLabel, children, disabled, className, ...props }: PendingButtonProps) {
-  const { pending, data } = useFormStatus();
-  const pressed = pending && (props.name ? data?.get(props.name) === String(props.value) : true);
+  const { pending, data, action } = useFormStatus();
+  const pressed =
+    pending && (typeof props.formAction === "function" ? action === props.formAction : props.name ? data?.get(props.name) === String(props.value) : true);
   return (
     <button {...props} disabled={disabled || pending} aria-busy={pressed} className={`inline-flex items-center gap-2 ${className ?? ""} aria-busy:disabled:opacity-100`}>
       {pressed && <span aria-hidden className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />}

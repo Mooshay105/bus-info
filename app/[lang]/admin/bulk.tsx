@@ -102,8 +102,6 @@ export function BulkBar({
       </PendingButton>
       <PendingButton
         disabled={none}
-        name="decision"
-        value="ban"
         formAction={banSelected}
         pendingLabel={labels.loading}
         className="px-2 text-sm text-danger underline disabled:opacity-40"

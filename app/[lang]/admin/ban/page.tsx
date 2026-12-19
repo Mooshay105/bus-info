@@ -62,7 +62,7 @@ async function Confirm({
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{fill(dict.admin.bulkBanTitle, { n: ids.length })}</h1>
+      <h1 className="text-3xl font-bold">{fill(dict.admin.bulkBanTitle[new Intl.PluralRules(lang === "sv" ? "sv-SE" : "en-GB").select(ids.length) === "one" ? "one" : "other"], { n: ids.length })}</h1>
       <p className="mt-4">{fill(dict.admin.bulkBanBody, { edits, photos })}</p>
       <ul className="mt-4 divide-y divide-rule border-y border-rule">
         {ids.map((id) => {
