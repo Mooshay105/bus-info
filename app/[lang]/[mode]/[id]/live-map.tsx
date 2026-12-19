@@ -97,8 +97,9 @@ export function LiveMap({ busId, initial, apiKey, lang, labels }: LiveMapProps) 
   }, [apiKey, lang, labels.modes, hasPosition]);
 
   useEffect(() => {
+    const previous = seenRef.current;
     seenRef.current = seen;
-    if (seen && mapRef.current) place(mapRef.current, seen, true);
+    if (seen && mapRef.current) place(mapRef.current, seen, !previous || previous.lat !== seen.lat || previous.lon !== seen.lon);
   }, [seen]);
 
   if (!seen) return <p className="rounded-md border border-dashed border-rule p-6 text-muted">{labels.noLocation}</p>;
@@ -107,7 +108,7 @@ export function LiveMap({ busId, initial, apiKey, lang, labels }: LiveMapProps) 
   return (
     <figure>
       {apiKey && !failed ? (
-        <div ref={element} role="img" aria-label={labels.openMap} className="aspect-[4/3] w-full rounded-md border border-rule bg-surface" />
+        <div ref={element} className="aspect-[4/3] w-full rounded-md border border-rule bg-surface" />
       ) : apiKey ? (
         <p className="rounded-md border border-dashed border-rule p-6 text-muted">{labels.noMap}</p>
       ) : null}

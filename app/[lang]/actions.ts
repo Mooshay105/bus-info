@@ -144,6 +144,7 @@ async function approveEdits(tx: Transaction, ids: number[]): Promise<void> {
 }
 
 async function approve(editIds: number[], photoIds: number[]): Promise<void> {
+  if (editIds.length === 0 && photoIds.length === 0) return;
   await writeTransaction(async (tx) => {
     if (photoIds.length) {
       await tx.update(photos).set({ status: "approved" }).where(and(inArray(photos.id, photoIds), eq(photos.status, "pending")));
@@ -197,7 +198,7 @@ export async function reviewSelected(formData: FormData): Promise<void> {
     } catch (error) {
       console.error("Bulk approval failed, approving one at a time", error);
       await approve([], photoIds);
-      for (const id of editIds) {
+      for (const id of editIds.toSorted((a, b) => a - b)) {
         try {
           await approve([id], []);
         } catch (failure) {
