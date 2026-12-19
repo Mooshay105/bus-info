@@ -2,7 +2,6 @@
   "site": {
     "name": "Bus Info",
     "description": "Look up any bus in Sweden, the UK, Australia or New Zealand by number plate or fleet number.",
-    "switchLanguage": "På svenska",
     "signIn": "Sign in",
     "review": "Review queue",
     "addBus": "Add a bus"
