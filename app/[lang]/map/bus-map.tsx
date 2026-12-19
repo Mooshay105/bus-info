@@ -11,6 +11,8 @@ import {
   MODES,
   NO_COLOUR,
   NO_TEXT_COLOUR,
+  vehicleIcon,
+  vehiclePath,
   type MapPlace,
   type MapResponse,
   type MapVehicle,
@@ -82,7 +84,7 @@ function popup(feature: DataFeature, lang: string, labels: Dictionary["map"]): H
   if (v.busId || v.vehicleId) {
     const link = document.createElement("a");
     link.href = v.busId
-      ? `/${lang}/bus/${v.busId}`
+      ? vehiclePath(lang, v.mode, v.busId)
       : `/api/vehicle/${encodeURIComponent(v.feedId)}/${encodeURIComponent(v.vehicleId ?? "")}?lang=${lang}`;
     link.textContent = labels.details[v.mode];
     link.style.cssText = "display:block;margin-top:8px;color:#1d5ba6;text-decoration:underline;font-weight:700";
@@ -127,14 +129,7 @@ export function BusMap({ apiKey, lang, places, labels }: BusMapProps) {
           const mode = labels.modes[v.mode];
           return {
             title: [v.name ? `${mode} ${v.name}` : mode, v.route ? labels.route.replace("{route}", v.route) : ""].filter(Boolean).join(" · "),
-            icon: {
-              path: MODE_SHAPES[v.mode] ?? google.SymbolPath.CIRCLE,
-              scale: close ? 12 : 6,
-              fillColor: v.colour ?? NO_COLOUR,
-              fillOpacity: 1,
-              strokeColor: text,
-              strokeWeight: close ? 2 : 1.5,
-            },
+            icon: vehicleIcon(v.mode, v.colour, v.textColour, close, google.SymbolPath.CIRCLE),
             label: label ? { text: label, color: text, fontSize: "11px", fontWeight: "700" } : undefined,
             zIndex: v.mode === "bus" ? 1 : 2,
           };

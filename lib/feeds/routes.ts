@@ -1,6 +1,7 @@
 import data from "../../data/route-colours.json";
-import { readableText, type Mode } from "../map";
-import { routeName, type FeedConfig } from "./registry";
+import { readableText, vehiclePath, type Mode } from "../map";
+import { mapFeedById, routeName, type FeedConfig } from "./registry";
+import type { LastSeen, Sighting } from "../types";
 
 /** Official routes of one feed, keyed by route number or cleaned route id: [route number, colour, text colour, kind of vehicle]. Colours are hex without "#", or null when the operator gives none. */
 export type RouteTable = Record<string, [name: string, colour: string | null, text: string | null, mode: Mode]>;
@@ -45,4 +46,32 @@ export function routeStyle(feed: FeedConfig | undefined, routeId: string | null)
  */
 export function vehicleMode(feed: FeedConfig | undefined, routeId: string | null): Mode {
   return routeStyle(feed, routeId)?.mode ?? feed?.mode ?? "bus";
+}
+
+/**
+ * Describes a stored position the way maps show it: route number, colours and kind of vehicle.
+ * @param feed The feed the bus comes from, if known.
+ * @param stored The bus's last known position.
+ * @returns The position with the cleaned route number, its colours and the kind of vehicle.
+ */
+export function sighting(feed: FeedConfig | undefined, stored: LastSeen): Sighting {
+  const route = routeStyle(feed, stored.route_id);
+  return {
+    ...stored,
+    route_id: route?.name ?? null,
+    mode: vehicleMode(feed, stored.route_id),
+    colour: route?.colour ?? null,
+    textColour: route?.textColour ?? null,
+  };
+}
+
+/**
+ * Builds a vehicle page path from what a list of buses knows: the feed's own kind of vehicle.
+ * The page itself redirects when the vehicle's current route says it is something else.
+ * @param lang UI language.
+ * @param bus The bus's id and feed id.
+ * @returns A path like "/en/ferry/57339".
+ */
+export function busPath(lang: string, bus: { id: number; feed_id: string | null }): string {
+  return vehiclePath(lang, vehicleMode(mapFeedById(bus.feed_id), null), bus.id);
 }

@@ -20,6 +20,26 @@ export const MODES = ["bus", "train", "metro", "tram", "ferry"] as const;
 export type Mode = (typeof MODES)[number];
 
 /**
+ * Checks whether a URL segment names a kind of vehicle.
+ * @param value Segment from the URL, e.g. "ferry".
+ * @returns True for bus, train, metro, tram and ferry.
+ */
+export function isMode(value: string): value is Mode {
+  return (MODES as readonly string[]).includes(value);
+}
+
+/**
+ * Builds the path of a vehicle's page, named after the kind of vehicle.
+ * @param lang UI language.
+ * @param mode Kind of vehicle.
+ * @param id Bus id in the database.
+ * @returns A path like "/en/ferry/57339".
+ */
+export function vehiclePath(lang: string, mode: Mode, id: number): string {
+  return `/${lang}/${mode}/${id}`;
+}
+
+/**
  * Works out the kind of vehicle from a GTFS route type, basic or extended.
  * @param type The route_type value from routes.txt.
  * @returns The kind of vehicle; anything without its own kind counts as a bus.
@@ -157,6 +177,26 @@ export const MODE_SHAPES: Record<Mode, string | null> = {
   tram: "M 0 -1.3 L 1.3 0 L 0 1.3 L -1.3 0 Z",
   ferry: "M -1.3 -0.9 L 1.3 -0.9 L 0 1.3 Z",
 };
+
+/**
+ * Builds the Google Maps symbol that marks a vehicle, so every map draws vehicles the same way.
+ * @param mode Kind of vehicle, which picks the shape.
+ * @param colour Route colour, or null for the neutral grey.
+ * @param textColour Outline colour, or null for white.
+ * @param close Whether the map is zoomed in far enough for the large marker.
+ * @param circle The API's built-in circle path, used for buses.
+ * @returns Icon options for a marker or data layer feature.
+ */
+export function vehicleIcon(mode: Mode, colour: string | null, textColour: string | null, close: boolean, circle: number) {
+  return {
+    path: MODE_SHAPES[mode] ?? circle,
+    scale: close ? 12 : 6,
+    fillColor: colour ?? NO_COLOUR,
+    fillOpacity: 1,
+    strokeColor: textColour ?? NO_TEXT_COLOUR,
+    strokeWeight: close ? 2 : 1.5,
+  };
+}
 
 /**
  * Works out the relative luminance of a colour, as WCAG defines it.

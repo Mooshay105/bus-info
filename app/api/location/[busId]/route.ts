@@ -1,6 +1,6 @@
 import { getBus, getLastSeen, saveLastSeen } from "@/lib/buses";
 import { mapFeedById, vehicleKey } from "@/lib/feeds/registry";
-import { routeStyle } from "@/lib/feeds/routes";
+import { sighting } from "@/lib/feeds/routes";
 import { findVehiclesInFeed } from "@/lib/feeds/vehicles";
 import { normalizeKey } from "@/lib/normalize";
 
@@ -20,6 +20,6 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/location/[busId
     if (own.length === 1) await saveLastSeen(bus.id, own[0]);
   }
   const stored = await getLastSeen(bus.id);
-  const lastSeen = stored ? { ...stored, route_id: routeStyle(mapFeedById(bus.feed_id), stored.route_id)?.name ?? null } : null;
+  const lastSeen = stored ? sighting(mapFeedById(bus.feed_id), stored) : null;
   return Response.json({ lastSeen }, { headers: { "Cache-Control": "no-store" } });
 }

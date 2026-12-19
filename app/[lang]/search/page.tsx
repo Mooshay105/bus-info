@@ -6,6 +6,7 @@ import { fill, getDictionary, getLocale, type Dictionary, type Locale } from "..
 import { Plate } from "../plate";
 import { searchBuses } from "@/lib/search";
 import { authEnabled } from "@/lib/features";
+import { busPath } from "@/lib/feeds/routes";
 
 export default async function SearchPage({ searchParams }: PageProps<"/[lang]/search">) {
   const lang = await getLocale();
@@ -64,7 +65,7 @@ async function Results({
           <ul className="mt-6 divide-y divide-rule border-y border-rule">
             {buses.map((bus) => (
               <li key={bus.id}>
-                <Link href={`/${lang}/bus/${bus.id}`} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4 hover:bg-surface">
+                <Link href={busPath(lang, bus)} className="flex flex-wrap items-center gap-x-5 gap-y-2 py-4 hover:bg-surface">
                   <span className="min-w-16 font-sign text-2xl font-extrabold">
                     {bus.fleet_number ?? "—"}
                     {bus.fleet_guessed ? (

@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { edits as editTable, photos as photoTable } from "@/db/schema";
 import { fill, getDictionary, getLocale, type Dictionary, type Locale } from "../../../dictionaries";
 import { banUser } from "../../../actions";
+import { PendingButton } from "../../pending-button";
 
 export default async function BanPage({ params }: PageProps<"/[lang]/admin/ban/[userId]">) {
   const lang = await getLocale();
@@ -72,7 +73,9 @@ async function Confirm({
       <form action={banUser} className="mt-6 flex flex-wrap items-center gap-4">
         <input type="hidden" name="user_id" value={userId} />
         <input type="hidden" name="lang" value={lang} />
-        <button className="rounded-md border-2 border-danger px-4 py-2 font-bold text-danger">{dict.admin.banConfirm}</button>
+        <PendingButton pendingLabel={dict.admin.banning} className="rounded-md border-2 border-danger px-4 py-2 font-bold text-danger disabled:opacity-60">
+          {dict.admin.banConfirm}
+        </PendingButton>
         <Link href={`/${lang}/admin`} className="text-stop underline">
           {dict.admin.back}
         </Link>

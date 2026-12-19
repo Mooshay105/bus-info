@@ -13,6 +13,7 @@ import { DetailInputs, detailLabels } from "../bus-fields";
 import { BusForm } from "../bus-form";
 import { getDictionary, getLocale } from "../dictionaries";
 import { Plate } from "../plate";
+import { busPath } from "@/lib/feeds/routes";
 
 export async function generateMetadata() {
   return { title: (await getDictionary()).missing.title };
@@ -79,7 +80,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
           return (
             <li key={bus.id} className="py-5">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <Link href={`/${lang}/bus/${bus.id}`} prefetch={false} className="flex flex-wrap items-center gap-3 hover:underline">
+                <Link href={busPath(lang, bus)} prefetch={false} className="flex flex-wrap items-center gap-3 hover:underline">
                   {plate && <Plate plate={plate} country={bus.country} small />}
                   {bus.fleet_number ? (
                     <span className="font-bold">

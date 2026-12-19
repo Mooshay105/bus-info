@@ -1,3 +1,5 @@
+import type { Mode } from "./map";
+
 /** Countries the site supports, as ISO 3166-1 alpha-2 codes. */
 export type Country = "SE" | "GB" | "AU" | "NZ";
 
@@ -96,6 +98,16 @@ export interface VehiclePosition {
   routeId: string | null;
   /** Unix time in seconds when the position was recorded. */
   timestamp: number | null;
+}
+
+/** Last known location of a bus, with how its route is drawn on a map. */
+export interface Sighting extends LastSeen {
+  /** Kind of vehicle on this route. */
+  mode: Mode;
+  /** Official route colour, or null when there is none. */
+  colour: string | null;
+  /** Readable text colour on the route colour, or null when there is no route colour. */
+  textColour: string | null;
 }
 
 /** Last known location of a bus, as stored in last_seen. */
