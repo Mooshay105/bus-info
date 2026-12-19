@@ -2,7 +2,6 @@
   "site": {
     "name": "Bussinfo",
     "description": "Slå upp vilken buss som helst i Sverige, Storbritannien, Australien eller Nya Zeeland med registreringsnummer eller vagnnummer.",
-    "switchLanguage": "In English",
     "signIn": "Logga in",
     "review": "Granskningskö",
     "addBus": "Lägg till buss"
