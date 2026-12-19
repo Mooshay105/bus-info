@@ -8,11 +8,14 @@ import { getUserId } from "@/lib/auth";
 import { getDictionary, getLocale, type Dictionary, type Locale } from "../dictionaries";
 import { reviewEdit, reviewPhoto } from "../actions";
 import { isAdmin } from "@/lib/admin";
+import { BULK_FORM, BulkBar, SelectAll } from "./bulk";
+import { PendingButton } from "./pending-button";
 import { asc, eq, like } from "drizzle-orm";
 import { databaseHost, getDb } from "@/lib/db";
 import { filledConflicts } from "@/lib/missing";
 import { busColumns } from "@/db/queries";
 import { buses, edits as editTable, operators, photos as photoTable } from "@/db/schema";
+import { busPath } from "@/lib/feeds/routes";
 
 export default async function AdminPage() {
   const lang = await getLocale();
@@ -30,6 +33,10 @@ export default async function AdminPage() {
       </Suspense>
     </div>
   );
+}
+
+function Pick({ name, id, label }: { name: "edit" | "photo"; id: number; label: string }) {
+  return <input type="checkbox" form={BULK_FORM} name={name} value={id} aria-label={label} className="mt-1 size-4 shrink-0" />;
 }
 
 function Decide({
@@ -50,12 +57,18 @@ function Decide({
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      <button disabled={blocked} name="decision" value="approve" className="rounded-md bg-ink px-3 py-1.5 text-street disabled:opacity-40">
+      <PendingButton
+        disabled={blocked}
+        name="decision"
+        value="approve"
+        pendingLabel={dict.admin.approving}
+        className="rounded-md bg-ink px-3 py-1.5 text-street disabled:opacity-40"
+      >
         {dict.admin.approve}
-      </button>
-      <button name="decision" value="reject" className="rounded-md border border-ink px-3 py-1.5">
+      </PendingButton>
+      <PendingButton name="decision" value="reject" pendingLabel={dict.admin.rejecting} className="rounded-md border border-ink px-3 py-1.5 disabled:opacity-40">
         {dict.admin.reject}
-      </button>
+      </PendingButton>
       {!userId.startsWith("agent:") && !isAdmin(userId) && (
         <Link href={`/${lang}/admin/ban/${encodeURIComponent(userId)}`} className="px-2 text-sm text-danger underline">
           {dict.admin.ban}
@@ -116,35 +129,56 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
   return (
     <>
       {database}
+      <div className="mt-6">
+        <BulkBar
+          lang={lang}
+          labels={{
+            selected: dict.admin.selected,
+            approve: dict.admin.approveSelected,
+            reject: dict.admin.rejectSelected,
+            ban: dict.admin.banSelected,
+            note: dict.admin.bulkNote,
+            approving: dict.admin.approving,
+            rejecting: dict.admin.rejecting,
+            loading: dict.admin.loading,
+          }}
+        />
+      </div>
       <div className="mt-8 space-y-12">
         {edits.length > 0 && (
           <section>
-            <h2 className="text-xl font-bold">{dict.admin.edits}</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-4">
+              <h2 className="text-xl font-bold">{dict.admin.edits}</h2>
+              <SelectAll name="edit" label={dict.admin.selectAll} />
+            </div>
             <ul className="mt-4 divide-y divide-rule border-y border-rule">
               {edits.map((edit) => (
                 <li key={edit.id} className="flex flex-wrap items-start justify-between gap-4 py-4">
-                  <div>
-                    <p className="font-bold">
-                      {edit.bus_id == null ? (
-                        dict.admin.newBus
-                      ) : (
-                        <Link href={`/${lang}/bus/${edit.bus_id}`} className="text-stop underline">
-                          {edit.bus?.plate && edit.bus.country && <Plate plate={edit.bus.plate} country={edit.bus.country} small />} #{edit.bus_id}
-                        </Link>
+                  <div className="flex items-start gap-3">
+                    <Pick name="edit" id={Number(edit.id)} label={`${dict.admin.select} #${edit.id}`} />
+                    <div>
+                      <p className="font-bold">
+                        {edit.bus_id == null ? (
+                          dict.admin.newBus
+                        ) : (
+                          <Link href={busPath(lang, { id: edit.bus_id, feed_id: edit.bus?.feed_id ?? null })} className="text-stop underline">
+                            {edit.bus?.plate && edit.bus.country && <Plate plate={edit.bus.plate} country={edit.bus.country} small />} #{edit.bus_id}
+                          </Link>
+                        )}
+                        <span className="font-normal text-muted"> {edit.author ?? ""} {edit.created_at}</span>
+                      </p>
+                      {edit.conflicts.length > 0 && (
+                        <p className="mt-2 text-danger">{dict.admin.conflict} {edit.conflicts.join(", ")}</p>
                       )}
-                      <span className="font-normal text-muted"> {edit.author ?? ""} {edit.created_at}</span>
-                    </p>
-                    {edit.conflicts.length > 0 && (
-                      <p className="mt-2 text-danger">{dict.admin.conflict} {edit.conflicts.join(", ")}</p>
-                    )}
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
-                      {Object.entries(JSON.parse(edit.changes) as Record<string, string>).map(([field, value]) => (
-                        <div key={field} className="contents">
-                          <dt className="text-muted">{field}</dt>
-                          <dd>{value === "" ? "∅" : value}</dd>
-                        </div>
-                      ))}
-                    </dl>
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 text-sm">
+                        {Object.entries(JSON.parse(edit.changes) as Record<string, string>).map(([field, value]) => (
+                          <div key={field} className="contents">
+                            <dt className="text-muted">{field}</dt>
+                            <dd>{value === "" ? "∅" : value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
                   </div>
                   <Decide blocked={edit.conflicts.length > 0} id={Number(edit.id)} userId={edit.user_id} lang={lang} action={reviewEdit} dict={dict} />
                 </li>
@@ -154,13 +188,19 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
         )}
         {photos.length > 0 && (
           <section>
-            <h2 className="text-xl font-bold">{dict.admin.photos}</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-4">
+              <h2 className="text-xl font-bold">{dict.admin.photos}</h2>
+              <SelectAll name="photo" label={dict.admin.selectAll} />
+            </div>
             <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {photos.map((photo) => (
-                <li key={photo.id} className="space-y-2">
+                <li key={photo.id} className="relative space-y-2">
+                  <label className="absolute top-2 left-2 flex rounded-md bg-street/90 px-1.5 pt-0.5 pb-1.5 shadow">
+                    <Pick name="photo" id={Number(photo.id)} label={`${dict.admin.select} #${photo.id}`} />
+                  </label>
                   <Image src={photo.url} alt="" width={600} height={450} className="aspect-[4/3] w-full rounded-md object-cover" />
                   <p className="text-sm text-muted">
-                    <Link href={`/${lang}/bus/${photo.bus_id}`} className="text-stop underline">
+                    <Link href={busPath(lang, { id: photo.bus_id, feed_id: null })} className="text-stop underline">
                       #{photo.bus_id}
                     </Link>{" "}
                     {photo.author ?? ""}

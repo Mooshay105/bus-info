@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getUserId } from "@/lib/auth";
 import { authEnabled, uploadsEnabled } from "@/lib/features";
@@ -14,16 +14,18 @@ import { LiveMap } from "./live-map";
 import { PhotoUpload } from "./photo-upload";
 import { getBus, getLastSeen } from "@/lib/buses";
 import { mapFeedById } from "@/lib/feeds/registry";
-import { routeStyle, vehicleMode } from "@/lib/feeds/routes";
+import { sighting, vehicleMode } from "@/lib/feeds/routes";
+import { isMode, vehiclePath } from "@/lib/map";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { photos as photoTable } from "@/db/schema";
 import { busAge } from "@/lib/age";
 import { commonsPhotos } from "@/lib/images/commons";
+import { busContributors } from "@/lib/contributors";
 import { formatPlate } from "@/lib/normalize";
 import type { Bus, Photo } from "@/lib/types";
 
-export default async function BusPage({ params }: PageProps<"/[lang]/bus/[id]">) {
+export default async function BusPage({ params }: PageProps<"/[lang]/[mode]/[id]">) {
   const lang = await getLocale();
   const dict = await getDictionary(lang);
   return (
@@ -33,16 +35,19 @@ export default async function BusPage({ params }: PageProps<"/[lang]/bus/[id]">)
   );
 }
 
-async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary; params: Promise<{ id: string }> }) {
+async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary; params: Promise<{ mode: string; id: string }> }) {
   // Per-request data (DB, live location, Commons fetch): never run any of it during the build's prerender.
   await connection();
-  const id = Number((await params).id);
-  const bus = Number.isInteger(id) ? await getBus(id) : undefined;
+  const { mode: segment, id: raw } = await params;
+  const id = Number(raw);
+  const bus = isMode(segment) && Number.isInteger(id) ? await getBus(id) : undefined;
   if (!bus) notFound();
   const stored = await getLastSeen(bus.id);
   const feed = mapFeedById(bus.feed_id);
-  const lastSeen = stored ? { ...stored, route_id: routeStyle(feed, stored.route_id)?.name ?? null } : null;
-  const kind = dict.map.modes[vehicleMode(feed, stored?.route_id ?? null)];
+  const lastSeen = stored ? sighting(feed, stored) : null;
+  const mode = lastSeen?.mode ?? vehicleMode(feed, null);
+  if (mode !== segment) redirect(vehiclePath(lang, mode, bus.id));
+  const kind = dict.map.modes[mode];
   const age = busAge(bus.first_registered, bus.year_built, new Date());
   const b = dict.bus;
 
@@ -110,9 +115,16 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
             <LiveMap
               busId={bus.id}
               initial={lastSeen}
-              embedKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY}
+              apiKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY || undefined}
               lang={lang}
-              labels={{ lastSeen: b.lastSeen, onRoute: b.onRoute, noLocation: b.noLocation, openMap: b.openMap }}
+              labels={{
+                lastSeen: b.lastSeen,
+                onRoute: b.onRoute,
+                noLocation: b.noLocation,
+                openMap: b.openMap,
+                noMap: dict.map.noMap,
+                modes: dict.map.modes,
+              }}
             />
           </div>
         </section>
@@ -124,6 +136,10 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
           <Photos bus={bus} dict={dict} />
         </Suspense>
       </section>
+
+      <Suspense>
+        <Contributors busId={bus.id} lang={lang} dict={dict} />
+      </Suspense>
 
       <section className="mt-14 max-w-3xl">
         <Suspense>
@@ -178,6 +194,29 @@ async function Photos({ bus, dict }: { bus: Bus; dict: Dictionary }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+async function Contributors({ busId, lang, dict }: { busId: number; lang: Locale; dict: Dictionary }) {
+  const people = await busContributors(await getDb(), busId);
+  if (people.length === 0) return null;
+  const b = dict.bus;
+  const plural = new Intl.PluralRules(lang === "sv" ? "sv-SE" : "en-GB");
+  const count = (forms: { one: string; other: string }, n: number) => fill(plural.select(n) === "one" ? forms.one : forms.other, { n });
+  return (
+    <section className="mt-14">
+      <h2 className="text-xl font-bold">{b.contributors}</h2>
+      <ul className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+        {people.map((person) => (
+          <li key={person.userId}>
+            <span className="font-bold">{person.name ?? b.anonymous}</span>{" "}
+            <span className="text-sm text-muted">
+              {[person.edits && count(b.contributorEdits, person.edits), person.photos && count(b.contributorPhotos, person.photos)].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

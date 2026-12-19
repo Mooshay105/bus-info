@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { edits as editTable, photos as photoTable } from "@/db/schema";
 import { fill, getDictionary, getLocale, type Dictionary, type Locale } from "../../dictionaries";
 import { unbanUser } from "../../actions";
+import { PendingButton } from "../pending-button";
 
 export default async function BansPage() {
   const lang = await getLocale();
@@ -77,7 +78,9 @@ async function BannedList({ lang, dict }: { lang: Locale; dict: Dictionary }) {
               </div>
               <form action={unbanUser}>
                 <input type="hidden" name="user_id" value={user.id} />
-                <button className="rounded-md border border-ink px-3 py-1.5">{dict.admin.unban}</button>
+                <PendingButton pendingLabel={dict.admin.unbanning} className="rounded-md border border-ink px-3 py-1.5 disabled:opacity-60">
+                  {dict.admin.unban}
+                </PendingButton>
               </form>
             </li>
           );

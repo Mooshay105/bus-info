@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { clerkClient } from "@clerk/nextjs/server";
 import { after } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb, writeTransaction } from "@/lib/db";
 import { selectBuses } from "@/db/queries";
 import { buses, edits, photos } from "@/db/schema";
@@ -104,66 +104,147 @@ async function requireAdmin(): Promise<void> {
   if (!isAdmin(userId)) throw new Error("Not allowed");
 }
 
-export async function reviewEdit(formData: FormData): Promise<void> {
-  await requireAdmin();
-  const id = Number(formData.get("id"));
-  const approve = formData.get("decision") === "approve";
-  await writeTransaction(async (tx) => {
-    const [edit] = await tx
-      .update(edits)
-      .set({ status: approve ? "approved" : "rejected" })
-      .where(and(eq(edits.id, id), eq(edits.status, "pending")))
-      .returning();
-    if (!edit || !approve) return;
-    if (edit.bus_id != null && (edit.fill_only || edit.user_id.startsWith("agent:"))) {
-      const bus = await selectBuses(tx).where(eq(buses.id, edit.bus_id)).get();
-      if (!bus || filledConflicts(edit, bus).length) {
-        await tx.update(edits).set({ status: "pending" }).where(eq(edits.id, id));
-        return;
-      }
+function formIds(formData: FormData, name: string): number[] {
+  return [...new Set(formData.getAll(name).map(Number))].filter((id) => Number.isInteger(id) && id > 0);
+}
+
+type Transaction = Parameters<Parameters<typeof writeTransaction>[0]>[0];
+
+function fileKeys(rows: { file_key: string | null }[]): string[] {
+  return rows.flatMap((row) => (row.file_key ? [row.file_key] : []));
+}
+
+async function approveEdits(tx: Transaction, ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
+  const approved = await tx
+    .update(edits)
+    .set({ status: "approved" })
+    .where(and(inArray(edits.id, ids), eq(edits.status, "pending")))
+    .returning();
+  approved.sort((x, y) => x.id - y.id);
+  const guarded = (edit: (typeof approved)[number]) => edit.bus_id != null && (edit.fill_only || edit.user_id.startsWith("agent:"));
+  const busIds = [...new Set(approved.filter(guarded).map((edit) => edit.bus_id!))];
+  const current = new Map((busIds.length ? await selectBuses(tx).where(inArray(buses.id, busIds)) : []).map((bus) => [bus.id, bus]));
+  const skipped: number[] = [];
+  for (const edit of approved) {
+    const changes = JSON.parse(edit.changes) as BusChanges;
+    const bus = edit.bus_id == null ? undefined : current.get(edit.bus_id);
+    if (guarded(edit) && (!bus || filledConflicts(edit, bus).length)) {
+      skipped.push(edit.id);
+      continue;
     }
-    await applyChanges(edit.bus_id, JSON.parse(edit.changes) as BusChanges, tx);
+    const busId = await applyChanges(edit.bus_id, changes, tx);
+    if (edit.bus_id == null) await tx.update(edits).set({ bus_id: busId }).where(eq(edits.id, edit.id));
+    if (bus) {
+      const filled = Object.fromEntries(Object.entries(changes).map(([field, value]) => [field, value?.trim() || null]));
+      current.set(bus.id, { ...bus, ...filled });
+    }
+  }
+  if (skipped.length) await tx.update(edits).set({ status: "pending" }).where(inArray(edits.id, skipped));
+}
+
+async function approve(editIds: number[], photoIds: number[]): Promise<void> {
+  await writeTransaction(async (tx) => {
+    if (photoIds.length) {
+      await tx.update(photos).set({ status: "approved" }).where(and(inArray(photos.id, photoIds), eq(photos.status, "pending")));
+    }
+    await approveEdits(tx, editIds);
   });
+}
+
+async function reject(editIds: number[], photoIds: number[]): Promise<void> {
+  const db = await getDb();
+  const [, rejected] = await db.batch([
+    db.update(edits).set({ status: "rejected" }).where(and(inArray(edits.id, editIds), eq(edits.status, "pending"))),
+    db
+      .update(photos)
+      .set({ status: "rejected" })
+      .where(and(inArray(photos.id, photoIds), eq(photos.status, "pending")))
+      .returning({ file_key: photos.file_key }),
+  ]);
+  await deleteUploads(fileKeys(rejected));
+}
+
+function revalidateQueue(): void {
   revalidatePath("/[lang]/missing", "page");
   revalidatePath("/[lang]/admin", "page");
 }
 
+export async function reviewEdit(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const ids = formIds(formData, "id");
+  await (formData.get("decision") === "approve" ? approve(ids, []) : reject(ids, []));
+  revalidateQueue();
+}
+
 export async function reviewPhoto(formData: FormData): Promise<void> {
   await requireAdmin();
-  const id = Number(formData.get("id"));
-  const approve = formData.get("decision") === "approve";
-  const [photo] = await (await getDb())
-    .update(photos)
-    .set({ status: approve ? "approved" : "rejected" })
-    .where(and(eq(photos.id, id), eq(photos.status, "pending")))
-    .returning({ file_key: photos.file_key });
-  if (photo && !approve && photo.file_key) await deleteUploads([photo.file_key]);
+  const ids = formIds(formData, "id");
+  await (formData.get("decision") === "approve" ? approve([], ids) : reject([], ids));
   revalidatePath("/[lang]/admin", "page");
+}
+
+export async function reviewSelected(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const editIds = formIds(formData, "edit");
+  const photoIds = formIds(formData, "photo");
+  const decision = formData.get("decision");
+  if (decision === "reject") {
+    await reject(editIds, photoIds);
+  } else if (decision === "approve") {
+    try {
+      await approve(editIds, photoIds);
+    } catch (error) {
+      console.error("Bulk approval failed, approving one at a time", error);
+      await approve([], photoIds);
+      for (const id of editIds) {
+        try {
+          await approve([id], []);
+        } catch (failure) {
+          console.error(`Could not approve edit ${id}`, failure);
+        }
+      }
+    }
+  }
+  revalidateQueue();
+}
+
+export async function banSelected(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const lang = formData.get("lang") === "sv" ? "sv" : "en";
+  const db = await getDb();
+  const editors = await db.selectDistinct({ id: edits.user_id }).from(edits).where(inArray(edits.id, formIds(formData, "edit")));
+  const uploaders = await db.selectDistinct({ id: photos.user_id }).from(photos).where(inArray(photos.id, formIds(formData, "photo")));
+  const users = [...new Set([...editors, ...uploaders].map((row) => row.id))].filter((id) => !id.startsWith("agent:") && !isAdmin(id));
+  const query = new URLSearchParams(users.map((id) => ["user", id]));
+  redirect(`/${lang}/admin/ban?${query}`);
 }
 
 export async function banUser(formData: FormData): Promise<void> {
   await requireAdmin();
-  const userId = String(formData.get("user_id") ?? "");
+  const userIds = [...new Set(formData.getAll("user_id").map(String))].filter(Boolean);
   const lang = formData.get("lang") === "sv" ? "sv" : "en";
-  if (!userId || isAdmin(userId)) throw new Error("Not allowed");
+  if (userIds.length === 0 || userIds.some((id) => isAdmin(id) || id.startsWith("agent:"))) throw new Error("Not allowed");
   const clerk = await clerkClient();
-  await clerk.users.banUser(userId);
-  await clerk.users.updateUserMetadata(userId, { privateMetadata: { bannedAt: new Date().toISOString() } });
+  const bannedAt = new Date().toISOString();
+  for (const userId of userIds) {
+    await clerk.users.banUser(userId);
+    await clerk.users.updateUserMetadata(userId, { privateMetadata: { bannedAt } });
+  }
   const db = await getDb();
   const [, rejected] = await db.batch([
-    db.update(edits).set({ status: "rejected" }).where(and(eq(edits.user_id, userId), eq(edits.status, "pending"))),
+    db.update(edits).set({ status: "rejected" }).where(and(inArray(edits.user_id, userIds), eq(edits.status, "pending"))),
     db
       .update(photos)
       .set({ status: "rejected" })
-      .where(and(eq(photos.user_id, userId), eq(photos.status, "pending")))
+      .where(and(inArray(photos.user_id, userIds), eq(photos.status, "pending")))
       .returning({ key: photos.file_key }),
   ]);
   await deleteUploads(rejected.flatMap((photo) => (photo.key ? [photo.key] : [])));
-  revalidatePath("/[lang]/admin", "page");
+  revalidateQueue();
   revalidatePath("/[lang]/admin/bans", "page");
-  redirect(`/${lang}/admin/ban/${encodeURIComponent(userId)}`);
+  redirect(userIds.length === 1 ? `/${lang}/admin/ban/${encodeURIComponent(userIds[0])}` : `/${lang}/admin/bans`);
 }
-
 export async function unbanUser(formData: FormData): Promise<void> {
   await requireAdmin();
   const userId = String(formData.get("user_id") ?? "");

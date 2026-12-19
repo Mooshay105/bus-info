@@ -113,7 +113,17 @@
     "fleetGuessed": "Probable fleet number, worked out from the live feed's vehicle ID",
     "fleetGuessedShort": "probable",
     "confirmFleet": "I've checked the fleet number on the bus and it's right",
-    "kind": "Type"
+    "kind": "Type",
+    "contributors": "Contributors",
+    "contributorEdits": {
+      "one": "{n} edit",
+      "other": "{n} edits"
+    },
+    "contributorPhotos": {
+      "one": "{n} photo",
+      "other": "{n} photos"
+    },
+    "anonymous": "Anonymous"
   },
   "map": {
     "nav": "Live map",
@@ -182,7 +192,23 @@
     "bansEmpty": "Nobody is banned.",
     "bansNote": "Unbanning lets them sign in again. Submissions rejected when they were banned stay rejected.",
     "bannedOn": "Banned {date}",
-    "unban": "Unban"
+    "unban": "Unban",
+    "select": "Select",
+    "selectAll": "Select all",
+    "selected": "{n} selected",
+    "approveSelected": "Approve selected",
+    "rejectSelected": "Reject selected",
+    "banSelected": "Ban contributors",
+    "bulkNote": "Edits that conflict with filled details stay in the queue when approved.",
+    "bulkBanTitle": "Ban {n} users?",
+    "bulkBanBody": "They are signed out and can't sign in again. Their {edits} pending edits and {photos} pending photos are rejected, and the photos are deleted.",
+    "bulkBanConfirm": "Ban them and reject their submissions",
+    "bulkBanNone": "None of the selected submissions came from users who can be banned.",
+    "approving": "Approving…",
+    "rejecting": "Rejecting…",
+    "banning": "Banning…",
+    "unbanning": "Unbanning…",
+    "loading": "Loading…"
   },
   "countries": {
     "SE": "Sweden",
