@@ -90,8 +90,10 @@
     "statuses": {
       "active": "In service",
       "withdrawn": "Withdrawn",
+      "burnt": "Destroyed by fire",
       "unknown": "Unknown"
     },
+    "burntNotice": "It burnt out and is no longer in service.",
     "location": "Where it is",
     "lastSeen": "Seen {time}",
     "onRoute": "on route {route}",
