@@ -10,7 +10,7 @@ export const COUNTRIES: Country[] = ["SE", "GB", "AU", "NZ"];
 export const FIRST_REGISTERED_PATTERN = "\\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?";
 
 /** Every value the status of a bus can have. */
-export const STATUSES = ["active", "withdrawn", "unknown"];
+export const STATUSES = ["active", "withdrawn", "burnt", "unknown"];
 
 /** A bus row joined with its operator name. */
 export interface Bus {
@@ -46,7 +46,7 @@ export interface Bus {
   fuel: string | null;
   /** Main colour or livery. */
   colour: string | null;
-  /** "active", "withdrawn" or "unknown". */
+  /** "active", "withdrawn", "burnt" (destroyed by fire) or "unknown". */
   status: string;
   /** Where the record came from: "curated", "dvla" or "feed". */
   source: string;

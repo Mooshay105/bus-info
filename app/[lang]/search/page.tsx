@@ -80,6 +80,7 @@ async function Results({
                       {[bus.make, bus.model, bus.year_built].filter(Boolean).join(" ")}
                     </span>
                   </span>
+                  {bus.status === "burnt" && <span className="font-bold text-danger">{dict.bus.statuses.burnt}</span>}
                 </Link>
               </li>
             ))}

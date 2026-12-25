@@ -88,6 +88,11 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
         <p className="sign-text text-2xl sm:text-3xl">{kind} · {bus.operator_name ?? b.unknownOperator}</p>
       </div>
       {bus.fleet_guessed ? <p className="mt-2 text-sm text-muted">{b.fleetGuessed}</p> : null}
+      {bus.status === "burnt" && (
+        <p className="mt-6 rounded-md border-2 border-danger bg-surface px-4 py-3 text-lg">
+          <strong className="text-danger">{b.statuses.burnt}.</strong> {b.burntNotice}
+        </p>
+      )}
 
       <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-4">
         {bus.plate && <Plate plate={bus.plate} country={bus.country} />}

@@ -64,7 +64,7 @@ export const buses = sqliteTable(
     fuel: text(),
     /** Main colour or livery. */
     colour: text(),
-    /** "active", "withdrawn" or "unknown". */
+    /** "active", "withdrawn", "burnt" (destroyed by fire) or "unknown". */
     status: text().notNull().default("active"),
     /** Where the record came from: "curated", "dvla" or "feed". */
     source: text().notNull().default("curated"),

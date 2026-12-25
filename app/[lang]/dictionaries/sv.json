@@ -90,8 +90,10 @@
     "statuses": {
       "active": "I trafik",
       "withdrawn": "Avställd",
+      "burnt": "Förstörd i brand",
       "unknown": "Okänd"
     },
+    "burntNotice": "Den har brunnit upp och går inte längre i trafik.",
     "location": "Var den är",
     "lastSeen": "Sågs {time}",
     "onRoute": "på linje {route}",

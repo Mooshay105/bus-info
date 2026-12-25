@@ -53,7 +53,7 @@ If a row matches **no bus** or **more than one bus**, it is skipped with a warni
 | `first_registered` | `YYYY-MM` or `YYYY-MM-DD` | `2020-03` |
 | `fuel` | Fuel or drivetrain | `Biogas`, `Electric`, `Diesel` |
 | `colour` | Main colour or livery | `Green` |
-| `status` | `active`, `withdrawn` or `unknown` | `withdrawn` |
+| `status` | `active`, `withdrawn`, `burnt` (destroyed by fire) or `unknown` | `withdrawn` |
 | `country` | `SE`, `GB`, `AU` or `NZ` | `SE` |
 
 - An **empty cell** leaves that field as it is.
