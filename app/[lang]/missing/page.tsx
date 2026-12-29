@@ -3,9 +3,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { SignInButton } from "@clerk/nextjs";
 import { getUserId } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { cachedIncompleteBuses } from "@/lib/cached";
 import { authEnabled } from "@/lib/features";
-import { DETAIL_FIELDS, incompleteBuses, missingFields } from "@/lib/missing";
+import { DETAIL_FIELDS, missingFields, parseCursor } from "@/lib/missing";
 import { formatPlate } from "@/lib/normalize";
 import { COUNTRIES } from "@/lib/types";
 import { suggestMissing } from "../actions";
@@ -37,16 +37,21 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
   const lang = await getLocale();
   const dict = await getDictionary(lang);
   const m = dict.missing;
+  const userId = await getUserId();
+  if (authEnabled() && !userId) {
+    return (
+      <SignInButton mode="modal">
+        <button className="mt-8 rounded-md bg-ink px-5 py-2 text-street">{dict.site.signIn}</button>
+      </SignInButton>
+    );
+  }
   const labels = detailLabels(dict.bus);
   const params = await searchParams;
   const country = COUNTRIES.find((c) => c === params.country);
   const field = DETAIL_FIELDS.find((f) => f === params.field);
-  const before = typeof params.before === "string" ? params.before : undefined;
-  const after = typeof params.after === "string" ? params.after : undefined;
-  const [{ rows, previous, next }, userId] = await Promise.all([
-    incompleteBuses(await getDb(), { country, field, before, after }),
-    getUserId(),
-  ]);
+  const before = parseCursor(params.before);
+  const after = before ? undefined : parseCursor(params.after);
+  const { rows, previous, next } = await cachedIncompleteBuses({ country, field, before, after });
   const path = `/${lang}/missing`;
   const filtered = `${path}?country=${country ?? ""}&field=${field ?? ""}`;
   const select = "mt-1 block w-full rounded-md border border-rule bg-surface px-3 py-2";
@@ -101,7 +106,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
                 <span className="font-bold">{m.missing} ({fields.length})</span> · {fields.map((f) => labels[f]).join(", ")}
               </p>
               {bus.pending && <p className="mt-1 text-sm font-bold">{m.pending}</p>}
-              {userId ? (
+              {userId && (
                 <details className="mt-3">
                   <summary className="w-fit cursor-pointer font-bold text-stop">{m.edit}</summary>
                   <BusForm action={suggestMissing.bind(null, bus.id)} submit={dict.bus.send} sent={dict.bus.sent} required={m.required}>
@@ -110,10 +115,6 @@ async function Queue({ searchParams }: Pick<PageProps<"/[lang]/missing">, "searc
                     </div>
                   </BusForm>
                 </details>
-              ) : authEnabled() && (
-                <SignInButton mode="modal">
-                  <button className="mt-3 font-bold text-stop hover:underline">{dict.bus.editSignIn}</button>
-                </SignInButton>
               )}
             </li>
           );

@@ -128,7 +128,7 @@ export const edits = sqliteTable(
     /** When the edit was suggested. */
     created_at: text().notNull().default(NOW),
   },
-  (t) => [index("edits_status").on(t.status)],
+  (t) => [index("edits_status").on(t.status), index("edits_bus").on(t.bus_id, t.status)],
 );
 
 /** Newest known position of each bus. */
@@ -233,6 +233,7 @@ CREATE TABLE IF NOT EXISTS edits (
 );
 
 CREATE INDEX IF NOT EXISTS edits_status ON edits (status);
+CREATE INDEX IF NOT EXISTS edits_bus ON edits (bus_id, status);
 
 CREATE TABLE IF NOT EXISTS last_seen (
   bus_id INTEGER PRIMARY KEY REFERENCES buses (id) ON DELETE CASCADE,

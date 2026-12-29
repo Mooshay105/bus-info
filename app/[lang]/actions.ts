@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { clerkClient } from "@clerk/nextjs/server";
 import { after } from "next/server";
@@ -9,6 +9,7 @@ import { getDb, writeTransaction } from "@/lib/db";
 import { selectBuses } from "@/db/queries";
 import { buses, edits, photos } from "@/db/schema";
 import { applyChanges, getBus } from "@/lib/buses";
+import { BUS_DATA_TAG, SUBMISSIONS_TAG } from "@/lib/cached";
 import { filledConflicts, missingChanges } from "@/lib/missing";
 import { isAdmin } from "@/lib/admin";
 import { getAuthorName, getUserId } from "@/lib/auth";
@@ -66,6 +67,7 @@ async function submitEdit(busId: number, formData: FormData, onlyMissing: boolea
   if (Object.keys(diff).length === 0) return onlyMissing ? { ok: false, error: "required" } : { ok: true };
   const author = await getAuthorName();
   await (await getDb()).insert(edits).values({ bus_id: busId, user_id: userId, author, fill_only: onlyMissing, changes: JSON.stringify(diff) });
+  updateTag(SUBMISSIONS_TAG);
   const name = bus.fleet_number ?? bus.plate ?? bus.gtfs_vehicle_id ?? "";
   after(() =>
     notifyAdmin({
@@ -87,6 +89,7 @@ export async function proposeBus(_prev: FormState, formData: FormData): Promise<
   if (!changes.country || (!changes.plate && !changes.fleet_number)) return { ok: false, error: "required" };
   const author = await getAuthorName();
   await (await getDb()).insert(edits).values({ bus_id: null, user_id: userId, author, changes: JSON.stringify(changes) });
+  updateTag(SUBMISSIONS_TAG);
   after(() =>
     notifyAdmin({
       subject: "New bus proposed",
@@ -167,6 +170,7 @@ async function reject(editIds: number[], photoIds: number[]): Promise<void> {
 }
 
 function revalidateQueue(): void {
+  updateTag(BUS_DATA_TAG);
   revalidatePath("/[lang]/missing", "page");
   revalidatePath("/[lang]/admin", "page");
 }
@@ -182,7 +186,7 @@ export async function reviewPhoto(formData: FormData): Promise<void> {
   await requireAdmin();
   const ids = formIds(formData, "id");
   await (formData.get("decision") === "approve" ? approve([], ids) : reject([], ids));
-  revalidatePath("/[lang]/admin", "page");
+  revalidateQueue();
 }
 
 export async function reviewSelected(formData: FormData): Promise<void> {

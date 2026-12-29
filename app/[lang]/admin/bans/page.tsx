@@ -6,8 +6,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import type { User } from "@clerk/nextjs/server";
 import { getUserId } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
-import { getDb } from "@/lib/db";
-import { edits as editTable, photos as photoTable } from "@/db/schema";
+import { submitterIds } from "@/lib/cached";
 import { fill, getDictionary, getLocale, type Dictionary, type Locale } from "../../dictionaries";
 import { unbanUser } from "../../actions";
 import { PendingButton } from "../pending-button";
@@ -31,19 +30,7 @@ export default async function BansPage() {
 }
 
 async function bannedContributors(): Promise<User[]> {
-  const db = await getDb();
-  const ids = [
-    ...new Set(
-      (
-        await Promise.all([
-          db.selectDistinct({ id: editTable.user_id }).from(editTable),
-          db.selectDistinct({ id: photoTable.user_id }).from(photoTable),
-        ])
-      )
-        .flat()
-        .map((row) => row.id),
-    ),
-  ];
+  const ids = await submitterIds();
   const clerk = await clerkClient();
   const pages = await Promise.all(
     Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) =>

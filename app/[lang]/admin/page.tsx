@@ -10,7 +10,8 @@ import { reviewEdit, reviewPhoto } from "../actions";
 import { isAdmin } from "@/lib/admin";
 import { BULK_FORM, BulkBar, SelectAll } from "./bulk";
 import { PendingButton } from "./pending-button";
-import { asc, eq, like } from "drizzle-orm";
+import { and, asc, eq, inArray, like, type SQL } from "drizzle-orm";
+import { pendingHumanEditIds } from "@/lib/cached";
 import { databaseHost, getDb } from "@/lib/db";
 import { filledConflicts } from "@/lib/missing";
 import { busColumns } from "@/db/queries";
@@ -78,15 +79,12 @@ function Decide({
   );
 }
 
-async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
-  // The review queue is per-request data: never run these queries during the build's prerender.
-  await connection();
+/** Most edits, and most photos, the review queue shows at once. */
+const QUEUE_SIZE = 100;
 
-  const userId = await getUserId();
-  if (!isAdmin(userId)) forbidden();
-
+async function pendingEdits() {
   const db = await getDb();
-  const [pending, photos] = await Promise.all([
+  const read = (from: SQL, limit: number) =>
     db
       .select({
         id: editTable.id,
@@ -101,15 +99,31 @@ async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
       .from(editTable)
       .leftJoin(buses, eq(buses.id, editTable.bus_id))
       .leftJoin(operators, eq(operators.id, buses.operator_id))
-      .where(eq(editTable.status, "pending"))
-      .orderBy(like(editTable.user_id, "agent:%"), asc(editTable.id))
-      .limit(100),
+      .where(and(eq(editTable.status, "pending"), from))
+      .orderBy(asc(editTable.id))
+      .limit(limit);
+  const humanIds = await pendingHumanEditIds();
+  const human = humanIds.length ? await read(inArray(editTable.id, humanIds), QUEUE_SIZE) : [];
+  const imported = human.length < QUEUE_SIZE ? await read(like(editTable.user_id, "agent:%"), QUEUE_SIZE - human.length) : [];
+  return [...human, ...imported];
+}
+
+async function Queue({ lang, dict }: { lang: Locale; dict: Dictionary }) {
+  // The review queue is per-request data: never run these queries during the build's prerender.
+  await connection();
+
+  const userId = await getUserId();
+  if (!isAdmin(userId)) forbidden();
+
+  const db = await getDb();
+  const [pending, photos] = await Promise.all([
+    pendingEdits(),
     db
       .select({ id: photoTable.id, bus_id: photoTable.bus_id, url: photoTable.url, author: photoTable.author, user_id: photoTable.user_id })
       .from(photoTable)
       .where(eq(photoTable.status, "pending"))
       .orderBy(asc(photoTable.id))
-      .limit(100),
+      .limit(QUEUE_SIZE),
   ]);
 
   const edits = pending.map((edit) => ({

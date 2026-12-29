@@ -2,7 +2,7 @@ import { busesForVehicles } from "@/lib/buses";
 import { fleetNumber, mapFeedById, vehicleKey } from "@/lib/feeds/registry";
 import { routeStyle } from "@/lib/feeds/routes";
 import { vehiclesInBox } from "@/lib/feeds/vehicles";
-import { MAX_MAP_VEHICLES, parseBox, type MapResponse, type MapVehicle } from "@/lib/map";
+import { LIVE_CACHE_CONTROL, MAX_MAP_VEHICLES, parseBox, type MapResponse, type MapVehicle } from "@/lib/map";
 import type { VehiclePosition } from "@/lib/types";
 
 type KnownBuses = Awaited<ReturnType<typeof busesForVehicles>>;
@@ -61,5 +61,5 @@ export async function GET(req: Request) {
   );
 
   const body: MapResponse = { vehicles, total: found.length };
-  return Response.json(body, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(body, { headers: { "Cache-Control": LIVE_CACHE_CONTROL } });
 }
