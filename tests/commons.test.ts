@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, mock, test } from "bun:test";
 
 mock.module("server-only", () => ({}));
-mock.module("next/cache", () => ({ cacheLife: () => {}, revalidatePath: () => {} }));
+mock.module("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, revalidatePath: () => {}, updateTag: () => {} }));
 
 const { commonsPhotos } = await import("../lib/images/commons");
 
