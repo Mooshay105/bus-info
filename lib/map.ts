@@ -236,3 +236,6 @@ export function readableText(background: string, preferred: string | null): stri
   if (preferred && contrastRatio(background, preferred) >= MIN_TEXT_CONTRAST) return preferred;
   return contrastRatio(background, "#000000") >= contrastRatio(background, "#FFFFFF") ? "#000000" : "#FFFFFF";
 }
+
+/** Cache-Control for live position responses: the CDN answers repeats of the same request for 15 seconds, browsers always ask again. */
+export const LIVE_CACHE_CONTROL = "public, max-age=0, s-maxage=15, stale-while-revalidate=15";

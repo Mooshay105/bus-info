@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, lt, not, or, sql } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
 import { busColumns } from "@/db/queries";
 import { buses, edits, operators } from "@/db/schema";
@@ -62,35 +62,67 @@ export function busCursor(bus: Pick<Bus, DetailField> & { id: number }): string 
   return `${Number(missingFields(bus).includes("plate"))}-${bus.id}`;
 }
 
+/** Shape of a pagination cursor: the plate group and the bus id. */
+const CURSOR = /^([01])-([1-9]\d{0,14})$/;
+
+/** Which incomplete buses to list. */
+export interface MissingFilters {
+  /** Cursor of the bus to continue after. */
+  after?: string;
+  /** Cursor of the bus to go back from. Wins over after. */
+  before?: string;
+  /** Only buses registered here. */
+  country?: Country;
+  /** Only buses missing this detail. */
+  field?: DetailField;
+}
+
+/**
+ * Checks a cursor from the address bar.
+ * @param value Raw query parameter.
+ * @returns The cursor, or undefined when it is not one.
+ */
+export function parseCursor(value: unknown): string | undefined {
+  return typeof value === "string" && CURSOR.test(value) ? value : undefined;
+}
+
 /**
  * Finds incomplete records, showing buses with plates first.
+ * Walks buses in id order, one plate group at a time, so the database can stop at a full page instead of sorting every bus.
  * @param db Database to read.
  * @param filters Optional country, missing detail and cursor in either direction.
  * @returns Up to one page and the available navigation directions.
  */
-export async function incompleteBuses(db: Queryable, filters: { after?: string; before?: string; country?: Country; field?: DetailField }) {
+export async function incompleteBuses(db: Queryable, filters: MissingFilters) {
   const blank = (field: DetailField) => sql`nullif(trim(${busColumns[field]}, ${' \t\n\r\v\f'}), '') is null`;
-  const cursor = /^([01])-([1-9]\d{0,14})$/.exec(filters.before ?? filters.after ?? "");
+  const cursor = CURSOR.exec(filters.before ?? filters.after ?? "");
   const backwards = !!cursor && !!filters.before;
-  const plateGroup = blank("plate");
-  const boundary = cursor
-    ? sql`(${plateGroup}, ${buses.id}) ${backwards ? sql`<` : sql`>`} (${Number(cursor[1])}, ${Number(cursor[2])})`
-    : undefined;
-  const pending = inArray(
-    buses.id,
-    db.select({ id: edits.bus_id }).from(edits).where(and(eq(edits.status, "pending"), isNotNull(edits.bus_id))),
+  const start = cursor ? { group: Number(cursor[1]), id: Number(cursor[2]) } : undefined;
+  const pending = exists(
+    db.select({ id: edits.id }).from(edits).where(and(eq(edits.bus_id, buses.id), eq(edits.status, "pending"))),
   );
-  const rows = await db
-    .select({ ...busColumns, pending: pending.mapWith(Boolean).as("pending") })
-    .from(buses)
-    .leftJoin(operators, eq(operators.id, buses.operator_id))
-    .where(and(
-      boundary,
-      filters.country && eq(buses.country, filters.country),
-      filters.field ? blank(filters.field) : or(...DETAIL_FIELDS.map(blank)),
-    ))
-    .orderBy(backwards ? desc(plateGroup) : plateGroup, backwards ? desc(buses.id) : buses.id)
-    .limit(PAGE_SIZE + 1);
+  const readGroup = (group: number, limit: number) =>
+    db
+      .select({ ...busColumns, pending: sql`${pending}`.mapWith(Boolean).as("pending") })
+      .from(buses)
+      .leftJoin(operators, eq(operators.id, buses.operator_id))
+      .where(and(
+        start?.group === group ? (backwards ? lt(buses.id, start.id) : gt(buses.id, start.id)) : undefined,
+        filters.country && eq(buses.country, filters.country),
+        group === 1 ? blank("plate") : not(blank("plate")),
+        group === 1 && (!filters.field || filters.field === "plate")
+          ? undefined
+          : filters.field ? blank(filters.field) : or(...DETAIL_FIELDS.map(blank)),
+      ))
+      .orderBy(backwards ? desc(buses.id) : buses.id)
+      .limit(limit);
+  const groups = (backwards ? [1, 0] : [0, 1]).filter((group) =>
+    !(group === 0 && filters.field === "plate") && (!start || (backwards ? group <= start.group : group >= start.group)),
+  );
+  const rows: Awaited<ReturnType<typeof readGroup>> = [];
+  for (const group of groups) {
+    if (rows.length <= PAGE_SIZE) rows.push(...(await readGroup(group, PAGE_SIZE + 1 - rows.length)));
+  }
   const more = rows.length > PAGE_SIZE;
   if (more) rows.pop();
   if (backwards) rows.reverse();

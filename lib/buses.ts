@@ -40,22 +40,42 @@ export async function getBuses(ids: number[]): Promise<Bus[]> {
   return selectBuses(await getDb()).where(inArray(buses.id, ids)).orderBy(buses.id);
 }
 
+/** What the map needs to know about a vehicle with a bus page. */
+type KnownBus = { id: number; fleet_number: string | null };
+
+/** How long a server remembers which vehicles have a bus page, in milliseconds. */
+const KNOWN_BUS_TTL = 10 * 60_000;
+
+/** Most vehicles a server remembers before it starts over. */
+const MAX_KNOWN_BUSES = 50_000;
+
+/** Vehicles looked up lately by feed and vehicle id. A null bus means the vehicle had no page. */
+const knownBuses = new Map<string, { bus: KnownBus | null; expires: number }>();
+
 /**
- * Looks up which feed vehicles already have a bus page.
+ * Looks up which feed vehicles already have a bus page, reading the database only for vehicles this server has not checked lately.
  * @param feedId Feed the vehicles come from.
  * @param vehicleIds Stable feed vehicle ids, as vehicleKey returns them.
  * @returns Each known vehicle id mapped to its bus id and fleet number.
  */
-export async function busesForVehicles(
-  feedId: string,
-  vehicleIds: string[],
-): Promise<Map<string, { id: number; fleet_number: string | null }>> {
-  if (vehicleIds.length === 0) return new Map();
+export async function busesForVehicles(feedId: string, vehicleIds: string[]): Promise<Map<string, KnownBus>> {
+  const now = Date.now();
+  const found = new Map<string, KnownBus>();
+  const unchecked: string[] = [];
+  for (const id of new Set(vehicleIds)) {
+    const known = knownBuses.get(`${feedId}|${id}`);
+    if (!known || known.expires <= now) unchecked.push(id);
+    else if (known.bus) found.set(id, known.bus);
+  }
+  if (unchecked.length === 0) return found;
   const rows = await (await getDb())
     .select({ id: buses.id, vehicleId: buses.gtfs_vehicle_id, fleet_number: buses.fleet_number })
     .from(buses)
-    .where(and(eq(buses.feed_id, feedId), inArray(buses.gtfs_vehicle_id, vehicleIds)));
-  return new Map(rows.map((row) => [row.vehicleId ?? "", { id: row.id, fleet_number: row.fleet_number }]));
+    .where(and(eq(buses.feed_id, feedId), inArray(buses.gtfs_vehicle_id, unchecked)));
+  for (const row of rows) found.set(row.vehicleId ?? "", { id: row.id, fleet_number: row.fleet_number });
+  if (knownBuses.size + unchecked.length > MAX_KNOWN_BUSES) knownBuses.clear();
+  for (const id of unchecked) knownBuses.set(`${feedId}|${id}`, { bus: found.get(id) ?? null, expires: now + KNOWN_BUS_TTL });
+  return found;
 }
 
 /**

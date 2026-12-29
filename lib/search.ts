@@ -1,5 +1,7 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { findBuses, getBuses, saveDvlaBus, saveFeedBus } from "./buses";
+import { BUS_DATA_TAG } from "./cached";
 import { searchFeeds } from "./feeds/vehicles";
 import { normalizeKey, plateCountries } from "./normalize";
 import { isBus, lookupDvla } from "./plates/dvla";
@@ -13,7 +15,18 @@ import type { Bus } from "./types";
  */
 export async function searchBuses(input: string): Promise<Bus[]> {
   const key = normalizeKey(input);
-  if (key.length < 2) return [];
+  return key.length < 2 ? [] : searchKey(key);
+}
+
+/**
+ * Runs a search, sharing the answer between everyone who searches for the same thing within a few minutes.
+ * @param key Output of normalizeKey.
+ * @returns Matching buses; empty when nothing matched anywhere.
+ */
+async function searchKey(key: string): Promise<Bus[]> {
+  "use cache: remote";
+  cacheTag(BUS_DATA_TAG);
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
 
   const saved = await findBuses(key);
   if (saved.length > 0) return saved;

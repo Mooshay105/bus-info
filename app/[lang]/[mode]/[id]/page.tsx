@@ -12,16 +12,12 @@ import { BusForm } from "../../bus-form";
 import { suggestEdit } from "../../actions";
 import { LiveMap } from "./live-map";
 import { PhotoUpload } from "./photo-upload";
-import { getBus, getLastSeen } from "@/lib/buses";
+import { cachedBusRecord, cachedLastSeen, type BusRecord } from "@/lib/cached";
 import { mapFeedById } from "@/lib/feeds/registry";
 import { sighting, vehicleMode } from "@/lib/feeds/routes";
 import { isMode, vehiclePath } from "@/lib/map";
-import { and, desc, eq } from "drizzle-orm";
-import { getDb } from "@/lib/db";
-import { photos as photoTable } from "@/db/schema";
 import { busAge } from "@/lib/age";
 import { commonsPhotos } from "@/lib/images/commons";
-import { busContributors } from "@/lib/contributors";
 import { formatPlate } from "@/lib/normalize";
 import type { Bus, Photo } from "@/lib/types";
 
@@ -40,9 +36,10 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
   await connection();
   const { mode: segment, id: raw } = await params;
   const id = Number(raw);
-  const bus = isMode(segment) && Number.isInteger(id) ? await getBus(id) : undefined;
-  if (!bus) notFound();
-  const stored = await getLastSeen(bus.id);
+  const record = isMode(segment) && Number.isSafeInteger(id) && id > 0 ? await cachedBusRecord(id) : null;
+  if (!record) notFound();
+  const { bus, uploads, contributors } = record;
+  const stored = await cachedLastSeen(bus.id);
   const feed = mapFeedById(bus.feed_id);
   const lastSeen = stored ? sighting(feed, stored) : null;
   const mode = lastSeen?.mode ?? vehicleMode(feed, null);
@@ -138,13 +135,11 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
       <section className="mt-14">
         <h2 className="text-xl font-bold">{b.photos}</h2>
         <Suspense fallback={<div className="mt-4 h-48 rounded-md bg-surface" />}>
-          <Photos bus={bus} dict={dict} />
+          <Photos bus={bus} uploads={uploads} dict={dict} />
         </Suspense>
       </section>
 
-      <Suspense>
-        <Contributors busId={bus.id} lang={lang} dict={dict} />
-      </Suspense>
+      <Contributors people={contributors} lang={lang} dict={dict} />
 
       <section className="mt-14 max-w-3xl">
         <Suspense>
@@ -155,22 +150,13 @@ async function BusView({ lang, dict, params }: { lang: Locale; dict: Dictionary;
   );
 }
 
-async function Photos({ bus, dict }: { bus: Bus; dict: Dictionary }) {
+async function Photos({ bus, uploads, dict }: { bus: Bus; uploads: BusRecord["uploads"]; dict: Dictionary }) {
   const operator = bus.operator_name?.split(" (")[0];
   const terms = [
     bus.plate ? formatPlate(bus.plate, bus.country) : "",
     bus.fleet_number && operator ? `${operator} ${bus.fleet_number}` : "",
   ];
-  const [uploads, commons] = await Promise.all([
-    getDb().then((db) =>
-      db
-        .select({ url: photoTable.url, author: photoTable.author })
-        .from(photoTable)
-        .where(and(eq(photoTable.bus_id, bus.id), eq(photoTable.status, "approved")))
-        .orderBy(desc(photoTable.id)),
-    ),
-    commonsPhotos(terms),
-  ]);
+  const commons = await commonsPhotos(terms);
   const photos: Photo[] = [
     ...uploads.map((p) => ({ url: p.url, thumb: p.url, sourceUrl: p.url, author: p.author ?? "", licence: null, origin: "upload" as const })),
     ...commons,
@@ -202,8 +188,7 @@ async function Photos({ bus, dict }: { bus: Bus; dict: Dictionary }) {
   );
 }
 
-async function Contributors({ busId, lang, dict }: { busId: number; lang: Locale; dict: Dictionary }) {
-  const people = await busContributors(await getDb(), busId);
+function Contributors({ people, lang, dict }: { people: BusRecord["contributors"]; lang: Locale; dict: Dictionary }) {
   if (people.length === 0) return null;
   const b = dict.bus;
   const plural = new Intl.PluralRules(lang === "sv" ? "sv-SE" : "en-GB");
